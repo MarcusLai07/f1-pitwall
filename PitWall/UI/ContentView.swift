@@ -5,6 +5,11 @@ import SwiftUI
 /// leaderboard and team radio on the right. Native split views, so every divider drags, and the
 /// View menu shows or hides the optional panels.
 struct ContentView: View {
+    /// The map's column is never narrower than this; the tower's, than `Columns.minimum` (so its
+    /// sectors always show). With the gutter and the board's edges, that's the window's least width.
+    static let minRight: CGFloat = 480
+    static let minWidth = Columns.minimum + 8 + minRight + 16
+
     let store: PitwallStore
     @State private var showSessions = false
     @State private var keyMonitor: Any?
@@ -27,7 +32,7 @@ struct ContentView: View {
             Isolated { TopBar(store: store, showSessions: $showSessions) }
                 .frame(height: TopBar.height)
 
-            BoardSplit(direction: .horizontal, fraction: $columnsSplit, defaultFraction: 0.44, minFirst: 360, minSecond: 480, maxFirst: 1000) {
+            BoardSplit(direction: .horizontal, fraction: $columnsSplit, defaultFraction: 0.44, minFirst: Columns.minimum, minSecond: Self.minRight, maxFirst: 1000) {
                 leftColumn
             } second: {
                 rightColumn

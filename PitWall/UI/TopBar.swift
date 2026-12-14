@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The header: session, time remaining and laps, track status, track and local time, weather,
-/// where the data comes from, and the Calendar, Championship and Sessions buttons. Between
-/// sessions it looks ahead to the next one (Features/Season).
+/// The header: the session (click it to pick another), time and laps remaining, track status,
+/// track and local time, weather, where the data comes from, and the Calendar and Championship
+/// buttons. Between sessions it looks ahead to the next one (Features/Season).
 struct TopBar: View {
     let store: PitwallStore
     @Binding var showSessions: Bool
@@ -20,26 +20,34 @@ struct TopBar: View {
             }
             .fixedSize()
 
-            Group {
-                if let next { NextSessionTitle(next: next) } else { sessionTitle }
-            }
-            .transition(.opacity)
-            .layoutPriority(1)
+            // Title, clocks and weather, giving way in a set order as the window narrows
+            HeaderStrip {
+                HStack(spacing: 10) {
+                    TitleButton { showSessions = true } label: {
+                        ViewThatFits(in: .horizontal) {
+                            title(next, short: false)
+                            title(next, short: true)
+                        }
+                    }
+                    if next == nil { TrackStatusPill(code: store.header.trackStatus).fixedSize() }
+                }
+                .animation(Theme.fade, value: next?.session.name)
 
-            Spacer(minLength: 8)
+                ZStack {
+                    if let next {
+                        NextSessionClock(next: next)
+                    } else if store.source != .none {
+                        SessionClock(store: store)
+                            .transition(.opacity)
+                    }
+                }
 
-            if let next {
-                NextSessionClock(next: next)
-            } else if store.source != .none {
-                SessionClock(store: store)
-                    .transition(.opacity)
-            }
-
-            Spacer(minLength: 8)
-
-            if store.source != .none, let weather = store.header.weather {
-                WeatherCard(weather: weather)
-                    .transition(.opacity)
+                ZStack {
+                    if store.source != .none, let weather = store.header.weather {
+                        WeatherCard(weather: weather)
+                            .transition(.opacity)
+                    }
+                }
             }
 
             SourceChip(store: store)
@@ -48,17 +56,7 @@ struct TopBar: View {
             HStack(spacing: 6) {
                 UpdateButton()
                 SeasonButtons(store: store)
-                Button {
-                    showSessions = true
-                } label: {
-                    Label("Sessions", systemImage: "list.bullet.rectangle.portrait")
-                        .labelStyle(.titleAndIcon)
-                }
-                .buttonStyle(PillButtonStyle())
-                .keyboardShortcut("o", modifiers: .command)
-                .help("Pick a session to replay, or follow live (⌘O)")
             }
-            // Buttons keep their labels: the title and the clocks have narrower forms to give way with
             .fixedSize()
         }
         .padding(.leading, 88) // the window's traffic lights sit over the bar
@@ -74,22 +72,125 @@ struct TopBar: View {
         .task { SeasonSchedule.shared.start(account: store.account) }
     }
 
-    @ViewBuilder private var sessionTitle: some View {
-        let meeting = store.header.meeting ?? store.session?.meetingName
-        let name = store.header.name ?? store.session?.name
-        if let meeting {
-            HStack(spacing: 10) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(meeting).font(.f1(size: 15, weight: .bold)).lineLimit(1)
-                    if let name {
-                        Text("·").foregroundStyle(Theme.faint)
-                        Text(name).font(.f1(size: 15, weight: .semibold)).foregroundStyle(Theme.muted).lineLimit(1)
-                    }
+    /// The session on the board, or between sessions the next one; short is "Abu Dhabi GP · Quali"
+    @ViewBuilder private func title(_ next: SeasonSchedule.NextUp?, short: Bool) -> some View {
+        if let next {
+            NextSessionTitle(next: next, short: short)
+        } else if let meeting = store.header.meeting ?? store.session?.meetingName {
+            let name = store.header.name ?? store.session?.name
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(short ? Self.shortMeeting(meeting) : meeting).font(.f1(size: 15, weight: .bold)).lineLimit(1)
+                if let name {
+                    Text("·").foregroundStyle(Theme.faint)
+                    Text(short ? SeasonSchedule.shortName(name) : name).font(.f1(size: 15, weight: .semibold)).foregroundStyle(Theme.muted).lineLimit(1)
                 }
-                .truncationMode(.tail)
-                TrackStatusPill(code: store.header.trackStatus)
+            }
+            .truncationMode(.tail)
+        } else {
+            Text("Sessions").font(.f1(size: 15, weight: .bold)).foregroundStyle(Theme.muted).lineLimit(1)
+        }
+    }
+
+    /// "Abu Dhabi Grand Prix" → "Abu Dhabi GP"
+    static func shortMeeting(_ name: String) -> String {
+        name.replacingOccurrences(of: "Grand Prix", with: "GP")
+    }
+}
+
+/// The header's middle: the title, the clocks and the weather, each with narrower forms (a
+/// ViewThatFits). As the window narrows they give way in this order, so the clocks keep both
+/// times the longest: the weather drops humidity and rain, the clocks their time zones, the title
+/// shortens, the weather goes, the lap field folds into Remaining, and only then do the clocks
+/// lose your time and the title truncate. What's left over spaces them out.
+struct HeaderStrip: Layout {
+    /// The least room between two parts
+    var gap: CGFloat = 24
+    /// Which form the title, clocks and weather show at each step; a part with fewer forms keeps its last
+    private static let steps: [(title: Int, clocks: Int, weather: Int)] = [
+        (0, 0, 0), (0, 0, 1), (0, 1, 1), (1, 1, 1), (1, 1, 2), (1, 2, 2), (1, 3, 2), (1, 4, 2),
+    ]
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let height = subviews.map { $0.sizeThatFits(.unspecified).height }.max() ?? 0
+        if let width = proposal.width, width.isFinite { return CGSize(width: width, height: proposal.height ?? height) }
+        let widest = subviews.map { $0.sizeThatFits(.unspecified).width }
+        return CGSize(width: widest.reduce(0, +) + gap * CGFloat(max(0, widest.filter { $0 > 0 }.count - 1)), height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 3 else { return }
+        let forms = subviews.map(Self.widths)
+        func width(_ part: Int, _ form: Int) -> CGFloat { forms[part][min(form, forms[part].count - 1)] }
+        func gaps(_ w: [CGFloat]) -> CGFloat { gap * CGFloat(max(0, w.filter { $0 > 0 }.count - 1)) }
+
+        var chosen = Self.steps.last!
+        var widths = [CGFloat]()
+        for step in Self.steps {
+            let w = [width(0, step.title), width(1, step.clocks), width(2, step.weather)]
+            if w.reduce(0, +) + gaps(w) <= bounds.width {
+                chosen = step
+                widths = w
+                break
             }
         }
+        if widths.isEmpty {
+            // Nothing fits whole: the title truncates to what's left
+            let clocks = width(1, chosen.clocks), weather = width(2, chosen.weather)
+            let rest = bounds.width - clocks - weather - gaps([1, clocks, weather])
+            widths = [max(0, rest), clocks, weather]
+        }
+
+        // The spare room goes evenly into the two gaps, so the clocks sit between title and weather
+        let spare = max(0, bounds.width - widths.reduce(0, +) - gaps(widths))
+        let between = widths[2] > 0 ? 2.0 : 1.0
+        var x = bounds.minX
+        for (i, view) in subviews.enumerated() {
+            let w = widths[i]
+            // A hair over the form's width, so its ViewThatFits picks that same form
+            view.place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(width: w + 0.5, height: bounds.height))
+            if w > 0 { x += w + gap + (i < Int(between) ? spare / between : 0) }
+        }
+    }
+
+    /// A part's forms, widest first: each found by offering a point less than the one before.
+    /// It stops at a form that fills whatever it's offered (one that truncates) or at nothing.
+    private static func widths(of view: LayoutSubview) -> [CGFloat] {
+        var list = [view.sizeThatFits(.unspecified).width]
+        while list.count < 8, let last = list.last, last > 0 {
+            let offer = last - 1
+            let w = view.sizeThatFits(ProposedViewSize(width: offer, height: nil)).width
+            if w > offer || w >= offer - 0.5 { break }
+            list.append(w)
+        }
+        return list
+    }
+}
+
+/// The title as a button: it opens the session picker (⌘O), in place of a separate Sessions button
+private struct TitleButton<Label: View>: View {
+    let action: () -> Void
+    @ViewBuilder var label: () -> Label
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 7) {
+                label()
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundStyle(hover ? Theme.text : Theme.dim)
+            }
+            .padding(.horizontal, 8)
+            .frame(height: 32)
+            .background(Color.white.opacity(hover ? 0.07 : 0), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .animation(.easeOut(duration: 0.12), value: hover)
+        .keyboardShortcut("o", modifiers: .command)
+        .help("Pick a session to replay, or follow live (⌘O)")
+        .padding(.leading, -8) // the text lines up where the title always was
     }
 }
 
@@ -127,8 +228,9 @@ private struct TrackStatusPill: View {
     }
 }
 
-/// Time remaining (and laps in races), and the track's and your clocks. Ticks once a second,
-/// and each digit rolls as it changes.
+/// Time (and in races laps) remaining, the lap, and the track's and your clocks. Ticks once a
+/// second, and the lap rolls as it changes. Narrower forms drop the time zones, then fold the lap
+/// field into Remaining, then your time (HeaderStrip decides when).
 private struct SessionClock: View {
     let store: PitwallStore
 
@@ -143,30 +245,57 @@ private struct SessionClock: View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
             let now = store.trackNow()
             let offset = Format.gmtOffset(h.gmtOffset ?? store.session?.gmtOffset)
+            let track = Format.trackClock(now, offset: offset)
+            let yours = Format.localClock(now)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 20) {
                     remaining(h, now)
-                    HeaderField(label: "Track time", zone: NextSessionClock.utcLabel(offset), value: Format.trackClock(now, offset: offset))
-                    HeaderField(label: "Your time", zone: Self.zone.string(from: Date()), value: Format.localClock(now), accent: Color(hex: "bae6fd"))
+                    lap(h)
+                    HeaderField(label: "Track time", zone: NextSessionClock.utcLabel(offset), value: track)
+                    HeaderField(label: "Your time", zone: Self.zone.string(from: Date()), value: yours, accent: Color(hex: "bae6fd"))
                 }
-                HStack(spacing: 20) {
+                HStack(spacing: 18) {
                     remaining(h, now)
-                    HeaderField(label: "Track time", value: Format.trackClock(now, offset: offset))
+                    lap(h)
+                    HeaderField(label: "Track time", value: track)
+                    HeaderField(label: "Your time", value: yours, accent: Color(hex: "bae6fd"))
+                }
+                HStack(spacing: 16) {
+                    remaining(h, now)
+                    HeaderField(label: "Track time", value: track)
+                    HeaderField(label: "Your time", value: yours, accent: Color(hex: "bae6fd"))
+                }
+                HStack(spacing: 16) {
+                    remaining(h, now)
+                    HeaderField(label: "Track time", value: track)
                 }
                 remaining(h, now)
             }
         }
     }
 
+    /// The time left and, in a race, the laps: "52:46 · 14 laps"
     @ViewBuilder private func remaining(_ h: HeaderSnapshot, _ now: Double) -> some View {
-        HStack(spacing: 20) {
-            if let clock = h.clock {
-                HeaderField(label: "Remaining", value: Format.duration(clock.remaining(at: now)))
-            }
-            if let lap = h.lap, let total = h.totalLaps {
-                HeaderField(label: "Lap", value: "\(lap)", suffix: " / \(total)", rolls: true)
-            }
+        let laps = Self.lapsLeft(h)
+        if let clock = h.clock {
+            HeaderField(label: "Remaining", value: Format.duration(clock.remaining(at: now)), suffix: laps.map { " · \($0)" }, suffixAccent: Theme.muted)
+        } else if let laps {
+            HeaderField(label: "Remaining", value: laps)
         }
+    }
+
+    @ViewBuilder private func lap(_ h: HeaderSnapshot) -> some View {
+        if let lap = h.lap, let total = h.totalLaps {
+            HeaderField(label: "Lap", value: "\(lap)", suffix: " / \(total)", rolls: true)
+        }
+    }
+
+    /// Laps still to run, the one under way included: "14 laps", "final lap", "finished"
+    static func lapsLeft(_ h: HeaderSnapshot) -> String? {
+        guard let lap = h.lap, let total = h.totalLaps, total > 0 else { return nil }
+        if h.finished { return "finished" }
+        let left = total - max(lap, 1) + 1
+        return left <= 1 ? "final lap" : "\(left) laps"
     }
 }
 
@@ -176,6 +305,7 @@ struct HeaderField: View {
     var zone: String?
     let value: String
     var suffix: String?
+    var suffixAccent: Color = Theme.dim
     var accent: Color = Theme.text
     /// Roll the digits when the value changes. Only for values that change now and then: a
     /// clock rolling every second would keep the window redrawing.
@@ -199,7 +329,7 @@ struct HeaderField: View {
                         .foregroundStyle(accent)
                 }
                 if let suffix {
-                    Text(suffix).font(.timing(12, weight: .semibold)).foregroundStyle(Theme.dim)
+                    Text(suffix).font(.timing(12, weight: .semibold)).foregroundStyle(suffixAccent)
                 }
             }
         }
@@ -215,7 +345,8 @@ private struct WeatherCard: View {
         ViewThatFits(in: .horizontal) {
             card(full: true)
             card(full: false)
-            EmptyView()
+            // A real (empty) form, so the card can give way altogether: EmptyView isn't one
+            Color.clear.frame(width: 0, height: 0)
         }
         .help("Track and air temperature, humidity, wind and rain")
     }

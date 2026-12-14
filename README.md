@@ -5,7 +5,7 @@
 # Pit Wall
 
 **F1 live timing, track map and telemetry, as a native Mac app.**<br>
-Follow a live session or replay any session since 2023, no account needed.<br>
+Follow a live session or replay any session of the season, no account needed.<br>
 The championship, a race-day brief and the season calendar are one click away.
 
 <a href="https://github.com/MarcusLai07/f1-pitwall/releases/latest"><img src="https://img.shields.io/badge/Download_for_Mac-e10600?style=for-the-badge&logo=apple&logoColor=white" alt="Download for Mac" height="36"></a>
@@ -26,7 +26,7 @@ The championship, a race-day brief and the season calendar are one click away.
 
 1. Download **PitWall-x.y.z.zip** from the [latest release](https://github.com/MarcusLai07/f1-pitwall/releases/latest), unzip it and drag **Pit Wall** into Applications.
 2. Open it. Pit Wall isn't notarized by Apple, so the first time macOS stops it: open **System Settings → Privacy & Security** and click **Open Anyway**.
-3. Click **Sessions** to follow a live session or pick one to replay.
+3. Click the session name in the header (or press ⌘O) to follow a live session or pick one to replay.
 
 Pit Wall keeps itself up to date. When a new release is out, an **Update** button appears in its header (or use **Pit Wall → Check for Updates…**). It downloads the release from GitHub, checks it's intact and signed by the same developer, swaps it in and reopens.
 
@@ -84,12 +84,12 @@ One window with everything on it: the timing tower, a 3D track map, telemetry, t
 
 ## With or without F1 TV
 
-You don't need an account. Sign in with your F1 TV account (in **Sessions**) for more:
+You don't need an account. Sign in with your F1 TV account (in the session picker, ⌘O) for more:
 
 | | Without an account | Signed in to F1 TV |
 |---|---|---|
 | **Live** | F1's free feed: timing, sectors and race control. Cars on the map are placed from their mini-sector times, usually within about 50 m. | Exact car positions, telemetry and team radio as well |
-| **Replays** | Any session since 2023, rebuilt from [OpenF1](https://openf1.org)'s free data | From F1's own archive, a little finer |
+| **Replays** | Any session of the season, rebuilt from [OpenF1](https://openf1.org)'s free data | From F1's own archive, a little finer |
 
 Your password goes only to F1. Pit Wall keeps just the sign-in token, in your Keychain.
 
@@ -98,7 +98,7 @@ Your password goes only to F1. Pit Wall keeps just the sign-in token, in your Ke
 
 <br>
 
-**Sessions → Replay** rebuilds the session from OpenF1: laps with sector and mini-sector results, positions, gaps, tyres, pit stops, race control, weather, team radio, car positions and telemetry. The timing loads in 5 to 30 seconds. Car positions and telemetry then load in 2.5-minute windows from wherever you are in the replay, up to 20 minutes ahead, because OpenF1 allows 30 requests a minute and sends its biggest tables slowly. The source chip says **loading cars** while the window you're watching is still on its way, and the map places cars from the timing meanwhile.
+Replaying a session rebuilds it from OpenF1: laps with sector and mini-sector results, positions, gaps, tyres, pit stops, race control, weather, team radio, car positions and telemetry. The timing loads in 5 to 30 seconds. Car positions and telemetry then load in 2.5-minute windows from wherever you are in the replay, up to 20 minutes ahead, because OpenF1 allows 30 requests a minute and sends its biggest tables slowly. The source chip says **loading cars** while the window you're watching is still on its way, and the map places cars from the timing meanwhile.
 
 It's a little coarser than F1's archive: gaps update every few seconds, mini-sectors fill in evenly through each sector, and pit stops are timed from their lane time. A session more than six hours over doesn't change, so its data is kept in the app's Caches folder (up to 600 MB), and opening it again takes about a second.
 

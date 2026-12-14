@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The timing tower: one row per car in running order. Click a row to pick the driver for
-/// telemetry and the map. Columns drop out as the panel narrows, like the extension's.
+/// telemetry and the map. The three sectors always show; gap and interval drop out as the panel
+/// narrows.
 /// Rows glide to their new places when the order changes, a finished lap lights its time up
 /// for a moment, and times roll from one value to the next.
 struct TimingTower: View {
@@ -15,7 +16,7 @@ struct TimingTower: View {
 
         Panel {
             GeometryReader { geo in
-                let cols = Columns(width: geo.size.width, isRace: kind == .race)
+                let cols = Columns(width: geo.size.width)
                 if rows.isEmpty {
                     HStack(spacing: 8) {
                         if store.source != .none { PulseDot(color: Theme.amber, size: 6) }
@@ -26,7 +27,7 @@ struct TimingTower: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     VStack(spacing: 0) {
-                        TowerHeader(cols: cols, part: kind == .qualifying ? part : 0)
+                        TowerHeader(cols: cols, part: kind == .qualifying ? part : 0, isRace: kind == .race)
                         // Each row in a host of its own, sliding to its new place through Core
                         // Animation when the order changes (see SlidingStack)
                         SlidingRows(
@@ -56,13 +57,19 @@ struct TimingTower: View {
     }
 }
 
-/// Which columns fit, in priority order (src/widgets/TimingTower.tsx columnsFor)
+/// Which columns fit. Each width is the whole cell, padding and all, so what's counted is what's
+/// drawn. The tower is never narrower than `minimum` (the board's split stops there), which holds
+/// the driver, both laps, the tyre and all three sectors; gap, then interval, join as it widens.
 struct Columns: Equatable {
-    static let driver: CGFloat = 112, gap: CGFloat = 72, interval: CGFloat = 68, last: CGFloat = 80, best: CGFloat = 80, tyre: CGFloat = 58, pits: CGFloat = 34, sector: CGFloat = 66
-    var gap = false, interval = false, pits = false, sectors = false
+    /// Each side of the rows
+    static let inset: CGFloat = 10
+    static let driver: CGFloat = 106, interval: CGFloat = 68, gap: CGFloat = 66, last: CGFloat = 74, best: CGFloat = 74, tyre: CGFloat = 70, sector: CGFloat = 64
+    static let tyreLead: CGFloat = 8, sectorLead: CGFloat = 8
+    static let minimum = 2 * inset + driver + last + best + tyre + 3 * sector
+    var gap = false, interval = false
 
-    init(width: CGFloat, isRace: Bool) {
-        var used: CGFloat = 20 + Self.driver + Self.last + Self.best + Self.tyre
+    init(width: CGFloat) {
+        var used = Self.minimum
         func fits(_ px: CGFloat) -> Bool {
             guard width >= used + px else { return false }
             used += px
@@ -70,14 +77,13 @@ struct Columns: Equatable {
         }
         gap = fits(Self.gap)
         interval = gap && fits(Self.interval)
-        pits = isRace && interval && fits(Self.pits)
-        sectors = interval && fits(3 * Self.sector)
     }
 }
 
 private struct TowerHeader: View {
     let cols: Columns
     let part: Int
+    let isRace: Bool
 
     var body: some View {
         HStack(spacing: 0) {
@@ -91,15 +97,23 @@ private struct TowerHeader: View {
                         .background(Theme.gold, in: RoundedRectangle(cornerRadius: 3))
                 }
             }
-            .frame(width: Columns.driver, alignment: .leading).padding(.leading, 4)
+            .padding(.leading, 4).frame(width: Columns.driver, alignment: .leading)
             if cols.interval { Text("Int").frame(width: Columns.interval, alignment: .trailing) }
             if cols.gap { Text("Gap").frame(width: Columns.gap, alignment: .trailing) }
             Text("Last").frame(width: Columns.last, alignment: .trailing)
             Text("Best").frame(width: Columns.best, alignment: .trailing)
-            Text("Tyre").frame(width: Columns.tyre, alignment: .leading).padding(.leading, 12)
-            if cols.pits { Text("Pit").frame(width: Columns.pits, alignment: .center) }
-            if cols.sectors {
-                ForEach(["S1", "S2", "S3"], id: \.self) { Text($0).frame(width: Columns.sector, alignment: .leading).padding(.leading, 10) }
+            // Pit stops ride on the tyre cell, top right, in amber: the heading says so the same way
+            Text("Tyre")
+                .padding(.leading, Columns.tyreLead)
+                .frame(width: Columns.tyre, alignment: .leading)
+                .overlay(alignment: .topTrailing) {
+                    if isRace {
+                        Text("Pit").font(.f1(size: 8, weight: .black)).tracking(0.5).foregroundStyle(Theme.amber)
+                            .padding(.trailing, 6).offset(y: -4)
+                    }
+                }
+            ForEach(["S1", "S2", "S3"], id: \.self) {
+                Text($0).padding(.leading, Columns.sectorLead).frame(width: Columns.sector, alignment: .leading)
             }
             Spacer(minLength: 0)
         }
@@ -107,7 +121,7 @@ private struct TowerHeader: View {
         .font(.f1(size: 10, weight: .bold))
         .tracking(1)
         .foregroundStyle(Theme.dim)
-        .padding(.horizontal, 10)
+        .padding(.horizontal, Columns.inset)
         .frame(height: 30)
         .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
     }
@@ -148,21 +162,18 @@ private struct TowerRow: View, Equatable {
                 .frame(width: Columns.last, alignment: .trailing)
             timeText(row.bestLap.value, color: row.bestLap.ob ? Theme.purple : Theme.muted, rolls: true)
                 .frame(width: Columns.best, alignment: .trailing)
-            TyreHistoryButton(row: row) { tyre }
-                .frame(width: Columns.tyre, alignment: .leading)
-                .padding(.leading, 12)
-            if cols.pits {
-                RollingText(text: row.pitStops > 0 ? "\(row.pitStops)" : "", size: 12.5, weight: .regular, color: Theme.muted, alignment: .center)
-                    .frame(width: Columns.pits)
+            TyreHistoryButton(row: row) {
+                tyre
+                    .padding(.leading, Columns.tyreLead)
+                    .frame(width: Columns.tyre, height: 28, alignment: .leading)
+                    .overlay(alignment: .topTrailing) { pitStops }
             }
-            if cols.sectors {
-                ForEach(0..<3, id: \.self) { i in
-                    sector(row.sectors[i]).frame(width: Columns.sector, alignment: .leading).padding(.leading, 10)
-                }
+            ForEach(0..<3, id: \.self) { i in
+                sector(row.sectors[i]).padding(.leading, Columns.sectorLead).frame(width: Columns.sector, alignment: .leading)
             }
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, Columns.inset)
         .frame(height: 32)
         // A finished lap lights the time up for a moment (Core Animation)
         .background(alignment: .leading) {
@@ -181,7 +192,7 @@ private struct TowerRow: View, Equatable {
 
     /// Where the last lap column starts
     private var lastLapX: CGFloat {
-        10 + Columns.driver + (cols.interval ? Columns.interval : 0) + (cols.gap ? Columns.gap : 0)
+        Columns.inset + Columns.driver + (cols.interval ? Columns.interval : 0) + (cols.gap ? Columns.gap : 0)
     }
 
     @ViewBuilder private var background: some View {
@@ -319,8 +330,27 @@ private struct TowerRow: View, Equatable {
                     Capsule().fill(Theme.segment(status)).frame(height: 3)
                 }
             }
-            .frame(width: Columns.sector - 16)
+            .frame(width: Columns.sector - Columns.sectorLead - 6)
         }
+    }
+
+    /// A race's pit stops, small and amber at the tyre cell's top right
+    @ViewBuilder private var pitStops: some View {
+        ZStack {
+            if isRace && row.pitStops > 0 {
+                Text("\(row.pitStops)")
+                    .font(.f1(size: 9, weight: .black))
+                    .foregroundStyle(Theme.amber)
+                    .padding(.horizontal, 3.5)
+                    .frame(minWidth: 13, minHeight: 12)
+                    .background(Theme.amber.opacity(0.16), in: Capsule())
+                    .help(row.pitStops == 1 ? "1 pit stop" : "\(row.pitStops) pit stops")
+                    .id(row.pitStops)
+                    .transition(.scale(scale: 0.5).combined(with: .opacity))
+            }
+        }
+        .padding(.trailing, 2)
+        .animation(Theme.roll, value: row.pitStops)
     }
 }
 

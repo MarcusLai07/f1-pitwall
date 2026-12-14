@@ -1,24 +1,27 @@
 import SwiftUI
 
-/// Every session of a season, with Replay for each (from F1's archive when signed in, otherwise
-/// from OpenF1), Follow live, and the F1 TV sign-in.
+/// Every session of the season, with Replay for each (from F1's archive when signed in, otherwise
+/// from OpenF1), Follow live, and the F1 TV sign-in. Offers the season under way and, once its
+/// calendar is out, the next one, whose sessions open as they're run (SeasonSchedule.pickerSeasons).
 struct SessionPicker: View {
     let store: PitwallStore
     @Binding var isPresented: Bool
+    var schedule = SeasonSchedule.shared
 
-    private static let thisYear = Calendar.current.component(.year, from: Date())
-    @State private var year = SessionPicker.thisYear
-    @State private var meetings: [Meeting] = []
-    /// The season the list shows, once it's in: the list crosses over to a new one as it arrives
-    @State private var shownYear: Int?
-    @State private var loading = false
-    @State private var error: String?
+    /// The season picked; until one is, the one under way
+    @State private var picked: Int?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let seasons = schedule.pickerSeasons
+        let year = picked.flatMap { seasons.contains($0) ? $0 : nil } ?? seasons[0]
+        let entry = schedule.seasons[year]
+        let meetings = entry?.season?.meetings ?? []
         VStack(spacing: 0) {
             SeasonPopoverHeader(title: "Sessions", detail: nil, height: 52) {
-                SegmentPills(selection: $year, values: Array(((Self.thisYear - 2)...Self.thisYear).reversed())) { String($0) }
+                if seasons.count > 1 {
+                    SegmentPills(selection: Binding(get: { year }, set: { picked = $0 }), values: seasons) { String($0) }
+                }
                 Button("Done") { isPresented = false }
                     .buttonStyle(PillButtonStyle())
                     .keyboardShortcut(.cancelAction)
@@ -47,17 +50,17 @@ struct SessionPicker: View {
             .overlay(alignment: .bottom) { Rectangle().fill(Theme.line).frame(height: 1) }
 
             ZStack {
-                if loading && meetings.isEmpty {
-                    ProgressView().controlSize(.small)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .transition(.opacity)
-                } else if let error, meetings.isEmpty {
+                if case .failed(let error) = entry {
                     Text(error).font(.f1(size: 12.5)).foregroundStyle(Theme.muted)
                         .multilineTextAlignment(.center).padding(30)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .transition(.opacity)
+                } else if entry?.season == nil {
+                    ProgressView().controlSize(.small)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .transition(.opacity)
                 } else if meetings.isEmpty {
-                    Text("No sessions in F1's archive for \(String(year)) yet")
+                    Text("No sessions listed for \(String(year)) yet")
                         .font(.f1(size: 12.5)).foregroundStyle(Theme.muted)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .transition(.opacity)
@@ -82,17 +85,22 @@ struct SessionPicker: View {
                         .padding(.vertical, 6)
                     }
                     .scrollIndicators(.never)
-                    .id(shownYear)
+                    .id(year)
                     .transition(.opacity.combined(with: .offset(y: 8)))
                 }
             }
             .frame(maxHeight: .infinity)
-            .animation(reduceMotion ? nil : Theme.snappy, value: shownYear)
-            .animation(Theme.fade, value: loading && meetings.isEmpty)
+            .animation(reduceMotion ? nil : Theme.snappy, value: year)
+            .animation(Theme.fade, value: entry?.season == nil)
         }
         .frame(width: 620, height: 640)
         .background(PanelBackground())
-        .task(id: year) { await load() }
+        .task(id: year) {
+            schedule.start(account: store.account)
+            schedule.ensure(year)
+            // The next season shows once OpenF1 lists it
+            schedule.ensure(seasons[0] + 1)
+        }
     }
 
     private func row(_ meeting: Meeting) -> some View {
@@ -100,19 +108,6 @@ struct SessionPicker: View {
             if session.phase() == .live { store.startLive() } else { store.startReplay(session) }
             isPresented = false
         }
-    }
-
-    private func load() async {
-        loading = true
-        error = nil
-        defer { loading = false }
-        do {
-            meetings = try await Catalog.meetings(year: year, account: store.account)
-        } catch {
-            meetings = []
-            self.error = error.localizedDescription
-        }
-        shownYear = year
     }
 }
 

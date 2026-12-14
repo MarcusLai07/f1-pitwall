@@ -12,7 +12,7 @@ struct PitWallApp: App {
     var body: some Scene {
         Window("Pit Wall", id: "board") {
             ContentView(store: store)
-                .frame(minWidth: 960, minHeight: 600)
+                .frame(minWidth: ContentView.minWidth, minHeight: 600)
                 .preferredColorScheme(.dark)
         }
         .defaultSize(width: 1440, height: 900)

@@ -144,6 +144,39 @@ final class SeasonSchedule {
         if found != next { next = found }
     }
 
+    /// The seasons the session picker offers, earliest first: the latest one that's begun, then
+    /// the next once its calendar is out (OpenF1 lists a season months ahead, every session upcoming)
+    var pickerSeasons: [Int] {
+        let (current, next) = seasonsNow()
+        return [current] + (next.map { [$0] } ?? [])
+    }
+
+    /// The season the calendar shows: the one under way, or once it's over and the next one's
+    /// calendar is out, the next
+    var calendarSeason: Int {
+        let (current, next) = seasonsNow()
+        if let next, isOver(current) { return next }
+        return current
+    }
+
+    /// The latest season that's begun (until this year's first session, last year's), and the one
+    /// after it if it's listed yet
+    private func seasonsNow() -> (current: Int, next: Int?) {
+        let t = now()
+        let year = Self.year(of: t)
+        let begun = seasons[year]?.season.map { Self.hasBegun($0.meetings, now: t) }
+        let current = begun == false ? year - 1 : year
+        let listed = seasons[current + 1]?.season.map { !$0.meetings.isEmpty } ?? false
+        return (current, listed ? current + 1 : nil)
+    }
+
+    private func isOver(_ year: Int) -> Bool {
+        let t = now()
+        if year < Self.year(of: t) { return true }
+        guard let season = seasons[year]?.season else { return false }
+        return Self.nextSession(season.meetings, now: t) == nil
+    }
+
     /// Races and sprints still to come in a season, for the title-race maths; nil until it's loaded
     func roundsLeft(in year: Int) -> (races: Int, sprints: Int)? {
         guard let season = seasons[year]?.season else { return nil }
@@ -173,6 +206,11 @@ final class SeasonSchedule {
     }
 
     nonisolated static func year(of date: Date) -> Int { Calendar.current.component(.year, from: date) }
+
+    /// Any of the season's sessions has started
+    nonisolated static func hasBegun(_ meetings: [Meeting], now: Date) -> Bool {
+        meetings.contains { $0.sessions.contains { $0.phase(now: now) != .upcoming } }
+    }
 
     /// "Practice 1" → "FP1", "Sprint Qualifying" → "Sprint Quali"; Race, Sprint, Qualifying as they are
     nonisolated static func shortName(_ name: String) -> String {

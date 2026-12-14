@@ -40,6 +40,8 @@ struct HeaderSnapshot: Equatable {
     var lap: Int?
     var totalLaps: Int?
     var trackStatus: String?
+    /// The chequered flag is out (or the session's over)
+    var finished = false
     var clock: ClockSnapshot?
     var weather: WeatherSnapshot?
 
@@ -53,6 +55,7 @@ struct HeaderSnapshot: Equatable {
         lap = state["LapCount"]?["CurrentLap"]?.int
         totalLaps = state["LapCount"]?["TotalLaps"]?.int
         trackStatus = state["TrackStatus"]?["Status"]?.string
+        finished = ["Finished", "Finalised", "Ends"].contains(state["SessionStatus"]?["Status"]?.string ?? "")
         if let c = state["ExtrapolatedClock"], let r = F1Time.hms(c["Remaining"]?.string) {
             clock = ClockSnapshot(remainingMs: r * 1000, extrapolating: c["Extrapolating"]?.bool == true, utc: F1Time.parseUtc(c["Utc"]?.string))
         }

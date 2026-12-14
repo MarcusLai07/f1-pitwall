@@ -22,7 +22,8 @@ struct CalendarPanel: View {
 
     var body: some View {
         let now = schedule.now()
-        let year = SeasonSchedule.year(of: now)
+        // Once the season's over, the next one's calendar
+        let year = schedule.calendarSeason
         VStack(spacing: 0) {
             SeasonPopoverHeader(title: "Calendar", detail: "\(String(year)) season · your time")
             switch schedule.seasons[year] {

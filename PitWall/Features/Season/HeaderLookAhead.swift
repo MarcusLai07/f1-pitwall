@@ -8,6 +8,8 @@ import SwiftUI
 /// next session's meeting and name
 struct NextSessionTitle: View {
     let next: SeasonSchedule.NextUp
+    /// "Abu Dhabi GP", for a narrow window
+    var short = false
 
     var body: some View {
         HStack(spacing: 9) {
@@ -21,7 +23,7 @@ struct NextSessionTitle: View {
                 .background(next.live ? Theme.red : SeasonStyle.sky500.opacity(0.2), in: RoundedRectangle(cornerRadius: 4))
                 .help(next.live ? "On now by the schedule; F1's feed hasn't started it yet" : "The next session on the calendar")
             VStack(alignment: .leading, spacing: 0) {
-                Text(next.meeting.name).font(.f1(size: 14, weight: .bold)).lineLimit(1)
+                Text(short ? TopBar.shortMeeting(next.meeting.name) : next.meeting.name).font(.f1(size: 14, weight: .bold)).lineLimit(1)
                 Text(next.session.name).font(.f1(size: 11, weight: .semibold)).foregroundStyle(Theme.muted).lineLimit(1)
             }
         }
@@ -54,11 +56,22 @@ struct NextSessionClock: View {
                         .help("\(next.meeting.name) · \(next.session.name), \(start.formatted(date: .abbreviated, time: .shortened))")
                 }
             }
-            // In a narrow window, just the countdown
+            let track = Format.trackClock(ms, offset: offset)
+            let yours = Format.localClock(ms)
+            // Narrower, the time zones go, then the track's clock, then yours (HeaderStrip decides when)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 18) {
-                    LookAheadField(label: "Track time", zone: next.session.gmtOffset == nil ? nil : Self.utcLabel(offset), value: Format.trackClock(ms, offset: offset))
-                    LookAheadField(label: "Your time", zone: Self.zone.string(from: now), value: Format.localClock(ms), accent: SeasonStyle.sky200)
+                    LookAheadField(label: "Track time", zone: next.session.gmtOffset == nil ? nil : Self.utcLabel(offset), value: track)
+                    LookAheadField(label: "Your time", zone: Self.zone.string(from: now), value: yours, accent: SeasonStyle.sky200)
+                    countdown
+                }
+                HStack(spacing: 16) {
+                    LookAheadField(label: "Track time", value: track)
+                    LookAheadField(label: "Your time", value: yours, accent: SeasonStyle.sky200)
+                    countdown
+                }
+                HStack(spacing: 16) {
+                    LookAheadField(label: "Your time", value: yours, accent: SeasonStyle.sky200)
                     countdown
                 }
                 countdown
