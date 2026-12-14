@@ -7,7 +7,8 @@ import Observation
 @MainActor
 @Observable
 final class PitwallStore {
-    static let maxSelected = 5
+    /// Drivers picked to compare at once; a fourth pick replaces the earliest
+    static let maxSelected = 3
 
     // Where the data comes from
     var source: SourceKind = .none
@@ -35,6 +36,9 @@ final class PitwallStore {
     private(set) var header = HeaderSnapshot()
     /// The car in the lead (first in the tower), for telemetry when no driver is picked
     private(set) var leader: String?
+    /// Every car's number in running order, as the tower lists them. Changes only when places do,
+    /// so views that only need the order (telemetry's cards) don't redraw on every timing update.
+    private(set) var runningOrder: [String] = []
     /// Whether any car data (telemetry) has come in since the source started
     private(set) var hasCarData = false
     /// Each sector's personal bests, fastest first (the sector leaderboard)
@@ -71,6 +75,8 @@ final class PitwallStore {
             if next != timing { timing = next }
             let first = next.rows.first?.num
             if first != leader { leader = first }
+            let order = next.rows.map(\.num)
+            if order != runningOrder { runningOrder = order }
         }
         if changed("TimingStats") {
             let next = TimingModel.sectorBests(state)
@@ -179,6 +185,11 @@ final class PitwallStore {
     }
 
     func driver(_ num: String) -> Driver? { drivers.first { $0.num == num } }
+
+    /// Back to the board's starting state: the leader alone
+    func clearSelected() {
+        if !selected.isEmpty { selected = [] }
+    }
 
     func toggleSelected(_ num: String) {
         if let i = selected.firstIndex(of: num) {

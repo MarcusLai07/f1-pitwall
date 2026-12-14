@@ -42,7 +42,7 @@ One window with everything on it: the timing tower, a 3D track map, telemetry, t
 </td>
 <td width="50%" valign="top">
 <img src="docs/media/telemetry.png" alt="Telemetry cards for Hamilton and Leclerc: speed, gear, throttle, brake, RPM lights and a trace of the last few seconds">
-<br><b>Telemetry for up to five cars.</b> Click drivers in the tower for their speed, gear, RPM, throttle and brake, with a trace of the last few seconds.
+<br><b>Telemetry for up to three cars, side by side.</b> Click drivers in the tower for their speed, gear, RPM, throttle and brake, with a trace of the last few seconds. The cards keep to race order, with the gap between each two cars and their last-lap difference; Reset goes back to the leader.
 </td>
 </tr>
 <tr>
@@ -76,7 +76,7 @@ One window with everything on it: the timing tower, a 3D track map, telemetry, t
 - **Timing tower:** positions, gaps, last and best laps, sectors with mini-sectors, tyres, pit stops and places gained. Click a driver to pick them; click their tyre for its history.
 - **Drawer** under the tower: race control, investigations (each incident's latest status and penalty), track limits, every lap time, the race trace, and the race brief. New race control messages pop up just above it.
 - **Track map:** **names** labels every car, **follow** tracks the driver you picked last, and in races a green ring marks a car within a second of the one ahead while overtaking is enabled.
-- **Telemetry** for up to five picked drivers (the leader when none are), the **sector leaderboard**, and **team radio** with optional transcripts made on your Mac.
+- **Telemetry** for up to three picked drivers in race order, with the gap and last-lap difference between each two (the leader when none are picked), the **sector leaderboard**, and **team radio** with optional transcripts made on your Mac.
 - **Replays:** space plays and pauses, ← → skip 10 seconds, and the bar has 1× to 16×. **Go live** switches back.
 - **View** menu (⌥⌘1–4) shows or hides the drawer, telemetry, the sector leaderboard and team radio.
 

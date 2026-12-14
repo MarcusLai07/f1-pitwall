@@ -39,6 +39,7 @@
 		6973526FD89863D1C9292CE5 /* TeamRadioModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CD46B6329221190EE9CBE71 /* TeamRadioModel.swift */; };
 		6A203DAF1960FCF23D6BC5FC /* UpdateButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB907066A468C50DA85F49D8 /* UpdateButton.swift */; };
 		6BF02794680E996EE255FC91 /* OpenF1Stream.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0A58E1C9EF4417AF84589E2 /* OpenF1Stream.swift */; };
+		6F4C92D25A375C1A83CFCA86 /* TelemetryCompare.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6B423A7EE2723DC573F0ABB /* TelemetryCompare.swift */; };
 		7922D4D3B506F2BE2252DD31 /* CarProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8403E106BD2A209C562D0082 /* CarProgress.swift */; };
 		7A12DF63C128C24CF8FA8C07 /* LiveSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98521C58FD17356D45B17570 /* LiveSource.swift */; };
 		7DCB5B2054A7DF14750B5F3E /* RadioPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 962E9CF41DE34E9028BE9EBF /* RadioPlayer.swift */; };
@@ -151,6 +152,7 @@
 		BF6617E4B5A0372850210767 /* OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = OFL.txt; sourceTree = "<group>"; };
 		C40E32AD08B27D8E3A5D819D /* SessionPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionPicker.swift; sourceTree = "<group>"; };
 		C4D18E29734374ADE43402CF /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		C6B423A7EE2723DC573F0ABB /* TelemetryCompare.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TelemetryCompare.swift; sourceTree = "<group>"; };
 		C78BB780944FCF272DEFD5DB /* JSON.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSON.swift; sourceTree = "<group>"; };
 		C828B6D149BC8D6F8B2D0CE4 /* Championship.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Championship.swift; sourceTree = "<group>"; };
 		CA8470709FFFF368F7DFA985 /* TitilliumWeb-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "TitilliumWeb-Bold.ttf"; sourceTree = "<group>"; };
@@ -290,6 +292,7 @@
 				96396E416BBBF71A779DB153 /* RaceControlPanel.swift */,
 				55C9DFAE07A5B350E12D1B42 /* ReplayBar.swift */,
 				C40E32AD08B27D8E3A5D819D /* SessionPicker.swift */,
+				C6B423A7EE2723DC573F0ABB /* TelemetryCompare.swift */,
 				F925B80019AC8ADBCE333434 /* TelemetryPanel.swift */,
 				3F60AF91998F75CC0254A989 /* Theme.swift */,
 				E4B9934B62369CBC3412AA1E /* TimingTower.swift */,
@@ -519,6 +522,7 @@
 				0E647EF4C7AE3202CD4D5B24 /* Store.swift in Sources */,
 				6973526FD89863D1C9292CE5 /* TeamRadioModel.swift in Sources */,
 				024997CBCFF4BB96EEE97035 /* TeamRadioPanel.swift in Sources */,
+				6F4C92D25A375C1A83CFCA86 /* TelemetryCompare.swift in Sources */,
 				3D96FC0DDF07905018B9D400 /* TelemetryPanel.swift in Sources */,
 				BB99904D7AC0278EF4EB8650 /* Theme.swift in Sources */,
 				AC529695C5BF2795C2795F6F /* TimingModel.swift in Sources */,

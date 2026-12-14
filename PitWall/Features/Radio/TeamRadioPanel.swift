@@ -73,7 +73,7 @@ private struct RadioList: View {
     private var emptyText: String {
         if store.source == .none { return "No session" }
         // F1's free feed has no radio
-        if store.source == .live && store.feed?.withToken != true { return "Team radio comes with your F1 TV sign-in (Sessions → Sign in)" }
+        if store.source == .live && store.feed?.withToken != true { return "Team radio comes with your F1 TV sign-in (click the session name, or ⌘O, to sign in)" }
         return "No team radio yet"
     }
 

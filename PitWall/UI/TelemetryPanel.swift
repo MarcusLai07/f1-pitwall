@@ -2,46 +2,72 @@ import AppKit
 import SwiftUI
 
 /// Speed, gear, RPM and pedals for the picked drivers (the leader when none are picked), with a
-/// 20-second trace of speed, throttle and brake. A port of the extension's src/widgets/Telemetry.tsx.
+/// 20-second trace of speed, throttle and brake. Up to three, always in running order, with the
+/// gap between each two and what the last lap did to it (TelemetryCompare). A port of the
+/// extension's src/widgets/Telemetry.tsx.
 ///
 /// Everything that moves with the car is Core Animation layers in an AppKit view per card
 /// (`GaugesView`): it sets them 8 times a second at most and lets Core Animation glide between
 /// samples, so a tick never goes through SwiftUI or makes the window lay out the board again.
-/// SwiftUI only lays out the cards, and animates them when drivers are picked or dropped.
+/// SwiftUI only lays out the cards, and animates them when drivers are picked, dropped or swap places.
 struct TelemetryPanel: View {
     let store: PitwallStore
     static let traceMs: Double = 20_000
+    /// A card's least width with the cards side by side; narrower, they stack
+    static let cardMinWidth: CGFloat = 230
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let nums = shown
+        // Only the running order, not the timing itself, so a timing update redraws the gap strips
+        // alone and not the panel
+        let place = Dictionary(store.runningOrder.enumerated().map { ($1, $0 + 1) }, uniquingKeysWith: { a, _ in a })
+        let picked = Array(store.selected.prefix(PitwallStore.maxSelected)).sorted { (place[$0] ?? 99) < (place[$1] ?? 99) }
+        let nums = picked.isEmpty ? (store.leader.map { [$0] } ?? []) : picked
         Panel {
             if nums.isEmpty {
                 note(store.source == .none ? "No session" : "Waiting for car data")
             } else if !store.hasCarData && store.source == .live && store.feed?.withToken != true {
-                note("Telemetry comes with your F1 TV sign-in (Sessions → Sign in)")
+                note("Telemetry comes with your F1 TV sign-in (click the session name, or ⌘O, to sign in)")
             } else if !store.hasCarData && store.source == .replay && store.replay?.origin == "OpenF1" {
                 note("Loading telemetry from OpenF1…")
             } else {
-                // Up to five cards, in as many columns as fit (at least 230 pt each), wrapping into rows
-                CardGrid(minWidth: 230, spacing: 8) {
-                    ForEach(nums, id: \.self) { num in
-                        TelemetryCard(store: store, num: num, driver: store.driver(num), isLeaderFallback: store.selected.isEmpty)
-                            .transition(
-                                reduceMotion
-                                    ? .opacity
-                                    : .asymmetric(
-                                        insertion: .scale(scale: 0.94).combined(with: .opacity),
-                                        removal: .scale(scale: 0.97).combined(with: .opacity)
-                                    )
-                            )
+                VStack(spacing: 6) {
+                    CompareBar(store: store, picked: picked)
+                    GeometryReader { geo in
+                        let n = CGFloat(nums.count)
+                        let sideBySide = geo.size.width >= n * Self.cardMinWidth + (n - 1) * GapStrip.width
+                        let layout = sideBySide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+                        layout {
+                            ForEach(Self.items(nums)) { item in
+                                switch item.kind {
+                                case .card(let num):
+                                    TelemetryCard(store: store, num: num, driver: store.driver(num), position: place[num],
+                                                  isLeaderFallback: picked.isEmpty)
+                                        .equatable()
+                                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                        .transition(cardTransition)
+                                case .gap(let ahead, let behind):
+                                    LiveGapStrip(store: store, ahead: ahead, behind: behind, vertical: !sideBySide)
+                                        .transition(.opacity)
+                                }
+                            }
+                        }
                     }
                 }
                 .padding(8)
                 .animation(reduceMotion ? Theme.fade : Theme.glide, value: nums)
             }
         }
+    }
+
+    private var cardTransition: AnyTransition {
+        reduceMotion
+            ? .opacity
+            : .asymmetric(
+                insertion: .scale(scale: 0.94).combined(with: .opacity),
+                removal: .scale(scale: 0.97).combined(with: .opacity)
+            )
     }
 
     private func note(_ text: String) -> some View {
@@ -53,49 +79,46 @@ struct TelemetryPanel: View {
             .transition(.opacity)
     }
 
-    private var shown: [String] {
-        if !store.selected.isEmpty { return Array(store.selected.prefix(PitwallStore.maxSelected)) }
-        return store.leader.map { [$0] } ?? []
-    }
-}
-
-/// Cards in equal columns, as many as fit at `minWidth`, wrapping into rows that share the height.
-/// A layout rather than nested stacks, so a card keeps its identity when another is picked and
-/// glides to its new place.
-private struct CardGrid: Layout {
-    var minWidth: CGFloat
-    var spacing: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        proposal.replacingUnspecifiedDimensions(by: CGSize(width: 480, height: 240))
+    /// The cards in running order, with a gap strip between each two
+    struct Item: Identifiable {
+        enum Kind { case card(String), gap(ahead: String, behind: String) }
+        let id: String
+        let kind: Kind
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let n = subviews.count
-        guard n > 0 else { return }
-        let columns = max(1, min(n, Int((bounds.width + spacing) / (minWidth + spacing))))
-        let rows = (n + columns - 1) / columns
-        let w = max(0, (bounds.width - spacing * CGFloat(columns - 1)) / CGFloat(columns))
-        let h = max(0, (bounds.height - spacing * CGFloat(rows - 1)) / CGFloat(rows))
-        for (i, view) in subviews.enumerated() {
-            let x = bounds.minX + CGFloat(i % columns) * (w + spacing)
-            let y = bounds.minY + CGFloat(i / columns) * (h + spacing)
-            view.place(at: CGPoint(x: x, y: y), anchor: .topLeading, proposal: ProposedViewSize(width: w, height: h))
+    static func items(_ nums: [String]) -> [Item] {
+        var items: [Item] = []
+        for (i, num) in nums.enumerated() {
+            if i > 0 { items.append(Item(id: "gap-\(nums[i - 1])-\(num)", kind: .gap(ahead: nums[i - 1], behind: num))) }
+            items.append(Item(id: num, kind: .card(num)))
         }
+        return items
     }
 }
 
-private struct TelemetryCard: View {
+private struct TelemetryCard: View, Equatable {
     let store: PitwallStore
     let num: String
     let driver: Driver?
+    /// In the running order
+    let position: Int?
     let isLeaderFallback: Bool
+
+    static func == (a: Self, b: Self) -> Bool {
+        a.num == b.num && a.driver == b.driver && a.position == b.position && a.isLeaderFallback == b.isLeaderFallback
+    }
 
     var body: some View {
         let hex = driver?.colorHex ?? "808080"
         let team = Color(hex: hex)
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
+                if let position {
+                    Text("P\(position)")
+                        .font(.f1(size: 12, weight: .black))
+                        .foregroundStyle(Theme.muted)
+                        .contentTransition(.numericText(value: Double(position)))
+                }
                 DriverBadge(tla: driver?.tla ?? num, colorHex: hex, size: 13)
                 Text("#\(num)")
                     .font(.f1(size: 12, weight: .semibold))
