@@ -418,3 +418,39 @@ test("reads a right-of-review decision once, and keeps its summonses closed afte
 
   assert.deepEqual(JSON.parse(await run({ prev })), prev);
 });
+
+// Two drivers are summoned over one incident, and the decision's title and table name one of them
+const collision = `
+The Stewards, having received a report from the Technical Delegate (document 9), summoned (documents
+11 & 12) and heard from the drivers and team representatives, determine the following:
+
+No / Driver   99 - Alex Example
+Competitor    Example Racing
+Session       Race
+Fact          Car 99 made contact with another car.
+Decision      5 second time penalty.
+Reason        Unlike the incident in document 10, the contact was avoidable.
+`;
+
+test("closes every summons a decision cites, and no other", async (t) => {
+  serveEvent(
+    t,
+    [
+      late("collision", "DOC 13 - Infringement - Car 99 - Causing a collision", "29.11.26 18:18"),
+      late("summons_98", "DOC 12 - Summons - Car 98 - Alleged causing a collision", "29.11.26 16:09"),
+      late("summons_99", "DOC 11 - Summons - Car 99 - Alleged causing a collision", "29.11.26 16:08"),
+      late("summons_97", "DOC 10 - Summons - Car 97 - Alleged unsafe release", "29.11.26 15:40"),
+      late("report", "DOC 9 - Car 96 - Technical report", "29.11.26 15:30"),
+    ],
+    { collision }
+  );
+
+  const first = JSON.parse(await run());
+  const [event] = first.events;
+  assert.deepEqual(event.pending.map((p) => p.num), [10]);
+  // The penalised driver stays first: the app shows one name
+  assert.deepEqual([event.stewards[0].car, event.stewards[0].cars], ["99", ["99", "98"]]);
+
+  // Still closed once the decision is reused instead of read
+  assert.deepEqual(JSON.parse(await run({ prev: first })), first);
+});

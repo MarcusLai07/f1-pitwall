@@ -134,6 +134,8 @@ function parseNotes(text) {
 
 // ---- Stewards' decisions ----------------------------------------------------------------
 
+/** Where a decision's table starts; a right of review's letter has none */
+const TABLE = /^\s{0,3}(?:No \/ Driver|Fact)\s/m;
 const FIELD = /^\s{0,3}(No \/ Driver|Competitor|Time|Session|Fact|Infringement|Decision|Reason)\s+(.*)$/;
 
 function parseDecision(text) {
@@ -233,7 +235,7 @@ const REVIEW_OUTCOMES = [
 
 /** A right of review is decided in a letter: numbered decisions among their reasons, and no table */
 function parseReview(text, title) {
-  if (/^\s{0,3}(?:No \/ Driver|Fact)\s/m.test(text)) return null;
+  if (TABLE.test(text)) return null;
   if (!REVIEW.test(title) && !/petitions?\s+for\s+(?:a\s+right\s+of\s+)?review/i.test(text)) return null;
   // "Decision 2: The petition does not meet…": its first sentence, past any "Document no. 62"
   const decisions = [...text.matchAll(/^\s{0,3}Decision \d+:\s*([\s\S]+?(?<!\b[Nn]o)\.)(?=\s)/gm)].map((m) => m[1].replace(/\s+/g, " "));
@@ -250,7 +252,7 @@ function parseReview(text, title) {
   };
 }
 
-/** The documents a letter names: "(Documents 65 and 66)", "Documents 73 & 75", "Document no. 62" */
+/** The documents a text names: "(Documents 65 and 66)", "documents 72 & 73", "Document no. 62" */
 const citedIn = (text) =>
   [...text.matchAll(/\bDocuments?\s+(?:numbered\s+|no\.\s*)?(\d+(?:(?:\s*(?:,|&|\band\b))+\s*\d+)*)/gi)].flatMap((m) => m[1].match(/\d+/g).map(Number));
 
@@ -291,17 +293,18 @@ async function buildEvent(name, docs, before) {
       try {
         const text = await pdfText(d.url);
         const review = parseReview(text, d.title);
-        if (review) {
-          // Its title names the team, and its summonses the car
-          const cited = citedIn(text);
-          const cars = docs.filter((o) => reviewSummons(o.title) && cited.includes(o.num)).flatMap((o) => carsIn(o.title));
-          Object.assign(entry, review, { cars: [...new Set([...entry.cars, ...cars])] });
-        } else {
+        if (review) Object.assign(entry, review);
+        else {
           const p = parseDecision(text);
           const o = outcome(p.decision, d.title);
           Object.assign(entry, p, { code: codeOf(p.driver), kind: o.kind, label: o.label, grid: gridPenalty(p.decision) ?? undefined });
           if (p.car && !entry.cars.includes(p.car)) entry.cars.unshift(p.car);
         }
+        // It opens with the summonses it answers, "summoned (documents 72 & 73)", and can name only one
+        // of their cars, or just the team
+        const cited = citedIn(text.split(TABLE)[0]);
+        const answered = docs.filter((o) => /^summons\b/i.test(o.title) && cited.includes(o.num) && (!review || reviewSummons(o.title)));
+        entry.cars = [...new Set([...entry.cars, ...answered.flatMap((o) => carsIn(o.title))])];
       } catch (e) {
         console.warn(`Couldn't read ${d.url}: ${e.message}`);
         Object.assign(entry, { kind: "info", label: "" });
