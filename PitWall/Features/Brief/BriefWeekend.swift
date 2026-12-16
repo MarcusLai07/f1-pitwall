@@ -2,8 +2,8 @@ import Foundation
 
 // "This weekend" for the race brief: Pirelli's prescriptions (compounds, pressures, stint limit),
 // the event's rules, grid drops and the stewards' decisions. Scripts/update-weekend.mjs builds
-// them from the FIA's event documents and a GitHub Action publishes them on this repo's
-// `weekend-data` branch every 15 min over a race weekend. Ported from the browser extension's
+// them from the FIA's event documents. A GitHub Action checks those every 15 min and publishes on
+// this repo's `weekend-data` branch when something changed. Ported from the browser extension's
 // src/drawer/weekendBrief.ts and the nominations half of its src/drawer/raceWeather.ts.
 
 enum BriefFeed {
