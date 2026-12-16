@@ -446,8 +446,9 @@ private struct Builder {
                 if let d = l.duration, timed, d <= longest {
                     results.append(Result(at: end, kind: .lap, num: num, seconds: d, lap: l.n, part: partAt(l.start ?? end)))
                 }
-                // Practice and qualifying: in the garage after the last lap of a run
-                if !isRace && (next == nil || next?.pitOut == true) {
+                // Practice and qualifying: in the garage after the last lap of a run, unless the car
+                // has left again by then (a lap with no time, or timed past the next, ends as that starts)
+                if !isRace, next == nil || next?.pitOut == true, end + 5_000 < next?.start ?? .infinity {
                     line(at(end + 5_000), num, ["InPit": true])
                 }
             }

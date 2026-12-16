@@ -143,6 +143,19 @@ func replayChecks(_ c: Checks) {
         c.expect(r.row("1", at: 901).status, .pitOut, "leaving again")
     }
 
+    c.check("replay: a car that has left its garage stays out, however the lap before was timed") {
+        // Car 1 leaves again at 900. The lap before started at 190, and OpenF1 can time it past
+        // then, to just before then, or not at all.
+        for (name, duration) in [("past the out-lap's start", 800), ("to 3 s before it", 707), ("not timed", nil)] as [(String, Double?)] {
+            var tables = practice
+            tables["laps"]![1]["lap_duration"] = duration
+            let r = try Replay(tables, session: session(type: "Practice"))
+            c.expect([901, 906, 914].map { r.row("1", at: $0).status }, [.pitOut, .pitOut, .pitOut], "leaving, \(name)")
+            c.expect([916, 950, 989].map { r.row("1", at: $0).status }, [.run, .run, .run], "on its run, \(name)")
+            c.expect(r.row("1", at: 996).status, .pit, "after its run, \(name)")
+        }
+    }
+
     c.check("replay: a lap through the garage counts, but shows no time") {
         // Car 2's second lap is timed past the start of its third, which is also through the garage
         let r = try Replay(practice, session: session(type: "Practice"))
