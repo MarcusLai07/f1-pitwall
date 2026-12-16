@@ -1196,7 +1196,7 @@ private struct GridPage: View {
             Circle().fill(Theme.green).frame(width: 6, height: 6)
             Text(model.asOfReplay
                 ? "The FIA's documents as they stood at this point of the replay."
-                : "Updated from the FIA documents about every 15 min, Thu–Sun\(model.updatedAt.map { " · last " + BriefFormat.date($0, BriefFormat.stamp) } ?? "").")
+                : "The FIA's documents are checked about every 15 min\(model.updatedAt.map { " · last change " + BriefFormat.date($0, BriefFormat.day) } ?? "").")
             Spacer(minLength: 8)
             if let event, let url = URL(string: event.docsUrl), !event.docsUrl.isEmpty {
                 Link("All documents ›", destination: url)
