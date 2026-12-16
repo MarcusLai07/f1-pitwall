@@ -81,18 +81,32 @@ enum Shot: String {
         case .brief:
             let brief = BriefModel.shared(for: store)
             if let problem = brief.problem { throw ShotError("The brief didn't load: \(problem)") }
-            return brief.target != nil && brief.weekendLoaded
+            if brief.weather == .missing { throw ShotError("The brief's weather didn't load") }
+            if brief.strategy == .missing { throw ShotError("The brief's past races didn't load") }
+            if brief.stake == .missing { throw ShotError("The brief's standings didn't load") }
+            if brief.weekendLoaded && brief.updatedAt == nil { throw ShotError("The brief's weekend.json didn't load") }
+            return brief.weather != .loading && brief.strategy != .loading && brief.stake != .loading && brief.weekendLoaded && brief.compounds != nil
         case .championship:
             if case .failed(let problem)? = Championship.shared.entry { throw ShotError("The standings didn't load: \(problem)") }
-            return Championship.shared.standings != nil
+            // Who can still win the title comes from the races left
+            guard let standings = Championship.shared.standings else { return false }
+            return try season(standings.season)
         case .calendar:
-            let schedule = SeasonSchedule.shared
-            if case .failed(let problem)? = schedule.seasons[schedule.calendarSeason] { throw ShotError("The calendar didn't load: \(problem)") }
-            return schedule.seasons[schedule.calendarSeason]?.season != nil
+            // Which season it shows depends on whether the next one is out, so on both
+            let seasons = SeasonSchedule.shared.seasons.keys
+            return try !seasons.isEmpty && seasons.allSatisfy(season)
         default:
             return true
         }
     }
+}
+
+/// Whether a season's schedule is in
+@MainActor
+private func season(_ year: Int) throws -> Bool {
+    let entry = SeasonSchedule.shared.seasons[year]
+    if case .failed(let problem)? = entry { throw ShotError("The \(year) calendar didn't load: \(problem)") }
+    return entry?.season != nil
 }
 
 /// The race on the board

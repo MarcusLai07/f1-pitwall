@@ -1,16 +1,21 @@
 import AppKit
 import SwiftUI
 
+/// Draws its text at the picture's scale, not the main display's: the same image whatever is plugged in
+private final class SharpWindow: NSWindow {
+    override var backingScaleFactor: CGFloat { Offscreen.scale }
+}
+
 /// A view in a window that's never put on screen, and a picture of it
 @MainActor
 final class Offscreen {
-    private static let scale: CGFloat = 2
+    fileprivate static let scale: CGFloat = 2
     private let window: NSWindow
 
     /// `size`: nil for a view that sizes itself. `titled`: with the window's buttons, as the board has.
     init(_ view: AnyView, size: CGSize?, titled: Bool) {
         let frame = CGRect(origin: .zero, size: size ?? CGSize(width: 800, height: 800))
-        window = NSWindow(contentRect: frame, styleMask: titled ? [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView] : [.borderless],
+        window = SharpWindow(contentRect: frame, styleMask: titled ? [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView] : [.borderless],
                           backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: .darkAqua)

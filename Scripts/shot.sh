@@ -13,6 +13,8 @@ out=${2:-}
 cd "$(dirname "$0")/.."
 source Scripts/build-tool.sh
 
+# A render that fails leaves no older picture to mistake for it
+[[ $out != *.png ]] || rm -f "$out"
 build_tool PitWallRenders
 if [ $# -ge 2 ]; then set -- "$1" "$out" "${@:3}"; fi
 "$TOOL" "$@"

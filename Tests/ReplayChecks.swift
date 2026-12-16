@@ -63,16 +63,19 @@ func replayChecks(_ c: Checks) {
         c.expect(r.row("2", at: 65).gap, "+1.234", "seconds behind")
         c.expect(r.row("2", at: 65).interval, "+1.234", "to the car ahead")
         c.expect(r.row("3", at: 65).gap, "1L", "a lap down")
+        c.expect(r.row("2", at: 75).gap, "+2.500", "seconds behind, later")
     }
 
     c.check("replay: a pit stop lasts its time in the lane, and changes the tyres") {
-        // Car 2 enters at 2:00 for 22 s, after one lap on softs
+        // Car 2 enters at 2:00 for 25 s, after one lap on softs. Not 22 s: the app guesses that
+        // when a stop has no time.
         let r = try Replay(race)
         c.expect(r.row("2", at: 119).status, .run, "before")
         c.expect(r.row("2", at: 121).status, .pit, "in the lane")
         c.expect(r.row("2", at: 121).pitStops, 1, "stops")
-        c.expect(r.row("2", at: 143).status, .pitOut, "leaving")
-        c.expect(r.row("2", at: 158).status, .run, "back on track")
+        c.expect(r.row("2", at: 144).status, .pit, "still in the lane")
+        c.expect(r.row("2", at: 146).status, .pitOut, "leaving")
+        c.expect(r.row("2", at: 161).status, .run, "back on track")
         c.expect(r.row("2", at: -60).tyre, TyreInfo(compound: "SOFT", age: 3, isNew: false), "tyres at the start: used, three laps old")
         c.expect(r.row("2", at: 181).tyre, TyreInfo(compound: "HARD", age: 1, isNew: true), "tyres after the stop")
     }
@@ -100,14 +103,21 @@ func replayChecks(_ c: Checks) {
     }
 
     c.check("replay: qualifying knocks out the slowest six of 22 as the next part starts") {
-        // Cars 1 to 22 each set one lap, every car a tenth slower than the one before
-        let r = try Replay(qualifying, session: session(type: "Qualifying"))
+        // In part 1 each car is a tenth slower than the one before; in part 2, a tenth faster
+        let r = try Replay(qualifying(cars: 22), session: session(type: "Qualifying"))
         let out = { (t: Double) in r.rows(at: t).filter(\.knockedOut).compactMap { Int($0.num) }.sorted() }
         c.expect(out(1199), [], "before part 2")
         c.expect(out(1201), [17, 18, 19, 20, 21, 22], "in part 2")
+        c.expect(out(2399), [17, 18, 19, 20, 21, 22], "before part 3")
+        c.expect(out(2401), [1, 2, 3, 4, 5, 6, 17, 18, 19, 20, 21, 22], "in part 3")
         c.expect(r.row("3", at: 1199).gap, "+0.200", "gap to the fastest, in part 1")
         c.expect(r.row("3", at: 1199).interval, "+0.100", "gap to the car ahead, in part 1")
         c.expect(r.row("3", at: 1201).gap, "", "part 2 starts with no gaps")
+    }
+
+    c.check("replay: qualifying with 20 cars knocks out the slowest five") {
+        let r = try Replay(qualifying(cars: 20), session: session(type: "Qualifying"))
+        c.expect(r.rows(at: 1201).filter(\.knockedOut).compactMap { Int($0.num) }.sorted(), [16, 17, 18, 19, 20], "in part 2")
     }
 
     c.check("replay: tables with no laps or places are an error, not an empty board") {
@@ -182,12 +192,14 @@ private let race: [String: [[String: Any]]] = [
         lap(2, 2, from: 91, [28.5, 36, 24], total: 88.5),
         lap(3, 1, from: 0, [32, 36, 25], total: 93),
     ],
+    // A race's gaps are asked for in three parts
     "intervals0": [
         ["date": time(60), "driver_number": 1, "gap_to_leader": 0, "interval": 0],
         ["date": time(60), "driver_number": 2, "gap_to_leader": 1.234, "interval": 1.234],
-        ["date": time(60), "driver_number": 3, "gap_to_leader": "+1 LAP", "interval": "+1 LAP"],
     ],
-    "pit": [["date": time(120), "driver_number": 2, "lane_duration": 22]],
+    "intervals1": [["date": time(62), "driver_number": 3, "gap_to_leader": "+1 LAP", "interval": "+1 LAP"]],
+    "intervals2": [["date": time(70), "driver_number": 2, "gap_to_leader": 2.5, "interval": 2.5]],
+    "pit": [["date": time(120), "driver_number": 2, "lane_duration": 25]],
     "stints": [
         ["driver_number": 2, "stint_number": 1, "compound": "SOFT", "lap_start": 1, "lap_end": 1, "tyre_age_at_start": 3],
         ["driver_number": 2, "stint_number": 2, "compound": "HARD", "lap_start": 2, "lap_end": 9, "tyre_age_at_start": 0],
@@ -200,12 +212,15 @@ private let race: [String: [[String: Any]]] = [
     ],
 ]
 
-/// 22 cars with a lap each in part 1; part 2 starts at 20:00
-private let qualifying: [String: [[String: Any]]] = [
-    "drivers": (1...22).map { driver($0, "D\($0)") },
-    "laps": (1...22).map { lap($0, 1, from: 100, [30, 30, 30 + Double($0) / 10], total: 90 + Double($0) / 10) },
-    "race_control": [
-        ["date": time(0), "category": "SessionStatus", "message": "SESSION STARTED", "qualifying_phase": 1],
-        ["date": time(1200), "category": "SessionStatus", "message": "SESSION STARTED", "qualifying_phase": 2],
-    ],
-]
+/// A lap from each car in part 1, and from the first 16 in part 2. Part 2 starts at 20:00, part 3 at 40:00.
+private func qualifying(cars: Int) -> [String: [[String: Any]]] {
+    let part1 = (1...cars).map { lap($0, 1, from: 100, [30, 30, 30 + Double($0) / 10], total: 90 + Double($0) / 10) }
+    let part2 = (1...16).map { lap($0, 2, from: 1300, [30, 30, 30 - Double($0) / 10], total: 90 - Double($0) / 10) }
+    return [
+        "drivers": (1...cars).map { driver($0, "D\($0)") },
+        "laps": part1 + part2,
+        "race_control": (0...2).map {
+            ["date": time(Double($0) * 1200), "category": "SessionStatus", "message": "SESSION STARTED", "qualifying_phase": $0 + 1]
+        },
+    ]
+}

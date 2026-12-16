@@ -26,7 +26,7 @@ is generated from `project.yml`.
   image. It draws the board, the map or one panel offscreen; run it with nothing after it for the
   list. The first run downloads a race from OpenF1 and keeps it.
 - Both are command-line tools built from the app's own code. They never launch the app, show a
-  window or ask for the Keychain.
+  window or ask for the Keychain. Run one at a time in a checkout: they share a build folder.
 
 **Stations**
 
