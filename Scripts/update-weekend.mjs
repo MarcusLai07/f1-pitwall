@@ -80,7 +80,8 @@ function publishedIso(stamp, zone) {
 /** The documents listed for the event a page shows expanded */
 function parseDocs(page) {
   const docs = [];
-  const re = /<a href="(\/system\/files\/decision-document\/[^"]+\.pdf)"[^>]*>[\s\S]*?<div class="title">([\s\S]*?)<\/div>[\s\S]*?date-display-single">([^<]+)<\/span>\s*([A-Z]{3,4})?/g;
+  // Most are in decision-document/; some, nearly all from after the race, are in documents/
+  const re = /<a href="(\/system\/files\/[^"]+\.pdf)"[^>]*>[\s\S]*?<div class="title">([\s\S]*?)<\/div>[\s\S]*?date-display-single">([^<]+)<\/span>\s*([A-Z]{3,4})?/g;
   for (const m of page.matchAll(re)) {
     const full = decode(m[2].replace(/<[^>]*>/g, " ")); // some titles sit in nested divs
     const num = Number(/^Doc (\d+)/i.exec(full)?.[1]) || null;
@@ -219,6 +220,40 @@ const codeOf = (driver) => {
 };
 const docRef = (d) => ({ num: d.num, title: d.title, url: d.url, published: d.published });
 
+// ---- Rights of review -------------------------------------------------------------------
+
+const REVIEW = /right\s+of\s+review/i;
+const reviewSummons = (title) => /^summons\b/i.test(title) && REVIEW.test(title);
+
+// Only what decides the petition itself: a letter can also rule on the deposit or other requests
+const REVIEW_OUTCOMES = [
+  ["Review accepted", /^there is a significant and relevant new element/i],
+  ["Review rejected", /^there is (?:no|not a) significant|^the petitions?\b.*(?:does not meet|reject|dismiss|denied|inadmissible|not admissible)/i],
+];
+
+/** A right of review is decided in a letter: numbered decisions among their reasons, and no table */
+function parseReview(text, title) {
+  if (/^\s{0,3}(?:No \/ Driver|Fact)\s/m.test(text)) return null;
+  if (!REVIEW.test(title) && !/petitions?\s+for\s+(?:a\s+right\s+of\s+)?review/i.test(text)) return null;
+  // "Decision 2: The petition does not meet…": its first sentence, past any "Document no. 62"
+  const decisions = [...text.matchAll(/^\s{0,3}Decision \d+:\s*([\s\S]+?(?<!\b[Nn]o)\.)(?=\s)/gm)].map((m) => m[1].replace(/\s+/g, " "));
+  const outcomeOf = (decision) => REVIEW_OUTCOMES.find(([, re]) => re.test(decision))?.[0];
+  const outcomes = new Set(decisions.map(outcomeOf).filter(Boolean));
+  // An accepted review's second letter lists what it orders under bare "DECISION 1" headings
+  // instead. Anywhere else, the same words would be what the team asked for.
+  const rescinded = !decisions.length && /^\s*decision 1\b[\s\S]*^\s*(?:[a-z]\.\s*)?the penalty be rescinded\b/im.test(text);
+  return {
+    fact: REVIEW.test(title) ? title.replace(/^decision\s*-\s*/i, "") : "Right of Review",
+    decision: decisions.findLast(outcomeOf) ?? decisions.at(-1),
+    kind: "info",
+    label: rescinded ? "Penalty rescinded" : outcomes.size === 1 ? [...outcomes][0] : "Right of Review",
+  };
+}
+
+/** The documents a letter names: "(Documents 65 and 66)", "Documents 73 & 75", "Document no. 62" */
+const citedIn = (text) =>
+  [...text.matchAll(/\bDocuments?\s+(?:numbered\s+|no\.\s*)?(\d+(?:(?:\s*(?:,|&|\band\b))+\s*\d+)*)/gi)].flatMap((m) => m[1].match(/\d+/g).map(Number));
+
 // ---- One event ------------------------------------------------------------------------
 
 async function buildEvent(name, docs, before) {
@@ -254,10 +289,19 @@ async function buildEvent(name, docs, before) {
       Object.assign(entry, { kind: "laps-deleted", label: "Lap times deleted", session: /^Infringement - (.+?) Deleted/i.exec(d.title)?.[1] });
     } else {
       try {
-        const p = parseDecision(await pdfText(d.url));
-        const o = outcome(p.decision, d.title);
-        Object.assign(entry, p, { code: codeOf(p.driver), kind: o.kind, label: o.label, grid: gridPenalty(p.decision) ?? undefined });
-        if (p.car && !entry.cars.includes(p.car)) entry.cars.unshift(p.car);
+        const text = await pdfText(d.url);
+        const review = parseReview(text, d.title);
+        if (review) {
+          // Its title names the team, and its summonses the car
+          const cited = citedIn(text);
+          const cars = docs.filter((o) => reviewSummons(o.title) && cited.includes(o.num)).flatMap((o) => carsIn(o.title));
+          Object.assign(entry, review, { cars: [...new Set([...entry.cars, ...cars])] });
+        } else {
+          const p = parseDecision(text);
+          const o = outcome(p.decision, d.title);
+          Object.assign(entry, p, { code: codeOf(p.driver), kind: o.kind, label: o.label, grid: gridPenalty(p.decision) ?? undefined });
+          if (p.car && !entry.cars.includes(p.car)) entry.cars.unshift(p.car);
+        }
       } catch (e) {
         console.warn(`Couldn't read ${d.url}: ${e.message}`);
         Object.assign(entry, { kind: "info", label: "" });
@@ -267,11 +311,14 @@ async function buildEvent(name, docs, before) {
   }
   ev.stewards = stewards;
 
-  // Summonses no later decision has answered yet (matched by car number)
+  // Summonses nothing later has answered yet: a decision on the same car, or for a right of review,
+  // a decision on the review (its title may name no car) or the petition's withdrawal
   const decided = stewards.map((s) => ({ num: s.num ?? 0, cars: s.cars }));
+  const reviewed = [...stewards.filter((s) => REVIEW.test(s.title) || REVIEW.test(s.fact)), ...docs.filter((d) => REVIEW.test(d.title) && /withdraw/i.test(d.title))];
   ev.pending = docs
     .filter((d) => /^summons\b/i.test(d.title))
     .filter((d) => {
+      if (reviewSummons(d.title)) return !reviewed.some((r) => r.num > d.num);
       const cars = carsIn(d.title);
       return !decided.some((s) => s.num > (d.num ?? 0) && (cars.length === 0 || cars.some((c) => s.cars.includes(c))));
     })
