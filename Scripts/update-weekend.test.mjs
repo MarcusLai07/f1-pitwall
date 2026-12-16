@@ -150,3 +150,20 @@ test("reads a stewards' document again when its PDF couldn't be read last time",
 
   assert.equal(event.stewards[0].label, "€300 fine");
 });
+
+test("fails when a published event no longer lists documents, and skips a new one that has none yet", async (t) => {
+  const full = PAGES[SEASON];
+  const older = `${SEASON}/event/Example%20Grand%20Prix`;
+  PAGES[SEASON] = `<div class="event-title active">Newer Grand Prix</div><a class="event-title" href="${older}">Example Grand Prix</a>`;
+  PAGES[older] = full;
+  t.after(() => {
+    PAGES[SEASON] = full;
+    delete PAGES[older];
+  });
+
+  const prev = JSON.parse(await run());
+  assert.deepEqual(prev.events.map((e) => e.name), ["Example Grand Prix"]);
+
+  prev.events.unshift({ name: "Newer Grand Prix" });
+  await assert.rejects(run({ prev }));
+});

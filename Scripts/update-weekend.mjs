@@ -326,6 +326,7 @@ const events = [];
 for (const [i, name] of eventNames.slice(0, 2).entries()) {
   const page = i === 0 ? seasonPage : await html(`${seasonUrl}/event/${encodeURIComponent(name)}`);
   const docs = parseDocs(page);
+  if (!docs.length && prevEvents.has(name)) nothingListed(`${name} no longer lists any documents.`);
   if (!docs.length) continue;
   const ev = await buildEvent(name, docs, prevEvents.get(name));
   ev.docsUrl = `${seasonUrl}/event/${encodeURIComponent(name)}`;
