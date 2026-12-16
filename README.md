@@ -19,7 +19,7 @@ Follow a session as it happens, or replay any session of the season. No account 
 
 <br>
 
-<img src="docs/media/window.png" width="900" alt="Pit Wall replaying the 2026 Abu Dhabi Grand Prix: the timing tower, the 3D track map with every car, telemetry for Hamilton and Leclerc, race control, the sector leaderboard and team radio">
+<img src="docs/media/window.png" width="900" alt="Pit Wall replaying the 2026 Abu Dhabi Grand Prix: the timing tower with every sector time, the 3D track map with every car, telemetry for Hamilton and Leclerc with the gap between them, race control, the sector leaderboard and team radio">
 
 </div>
 
@@ -42,7 +42,7 @@ Everything is native: SwiftUI for the board, Metal for the track map. Replaying 
 <br><b>3D track map.</b> The circuit to scale, with its real climbs and drops, edged in sector colours and marked with its corners and overtake zones. Every car is a numbered dot in its team's colour. Move, rotate and zoom freely, or follow one driver. In races, a green ring marks a car within a second of the one ahead while overtaking is enabled. Banners drop in for a new fastest lap or a new leader.
 </td>
 <td width="50%" valign="top">
-<img src="docs/media/telemetry.png" alt="Telemetry cards for Hamilton and Leclerc: speed, gear, throttle, brake, RPM lights and a trace of the last few seconds">
+<img src="docs/media/telemetry.png" alt="Telemetry cards for Hamilton in P7 and Leclerc in P8: speed, gear, throttle, brake, RPM lights and a trace of the last few seconds, and between them the gap of 13.840 seconds, with Leclerc 0.669 faster on the last lap and closing">
 <br><b>Telemetry for up to three cars.</b> Click drivers in the tower to compare their speed, gear, RPM, throttle and brake, with a trace of the last few seconds. The cards stay in race order, and between each two you see the gap now and the difference between their last laps. With nobody picked, the panel follows the leader. Live telemetry needs an <a href="#with-or-without-f1-tv">F1 TV sign-in</a>; replays don't.
 </td>
 </tr>
@@ -87,7 +87,7 @@ A replay has every lap and pit stop from the start. Live, they're recorded from 
 <br><b>Championship.</b> Drivers' and constructors' standings, with who can still win and how many points are left. Open a driver to see their season race by race, or the Teams tab for each team's drivers, engine and base.
 </td>
 <td width="50%" valign="top">
-<img src="docs/media/calendar.png" alt="The season calendar: December 2026 with the Abu Dhabi weekend marked, beside its sessions in your time">
+<img src="docs/media/calendar.png" alt="The season calendar: March 2027 with its race weekends marked, beside the Bahrain Grand Prix's sessions in your time and a countdown to the first">
 <br><b>Season calendar.</b> A month grid with the race weekends marked, beside each round's sessions in your time zone. With nothing live, the header counts down to the next session.
 </td>
 </tr>
