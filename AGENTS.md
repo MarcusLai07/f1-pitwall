@@ -17,8 +17,9 @@ is generated from `project.yml`.
   xcodebuild -project PitWall.xcodeproj -scheme PitWall -configuration Debug -destination "platform=macOS" -derivedDataPath build.noindex/debug CODE_SIGNING_ALLOWED=NO build -quiet
   ```
 
-- After changing the data job, run it without publishing. It reads every document on the FIA's site
-  again and takes about two minutes: `node Scripts/update-weekend.mjs --out build.noindex/weekend.json`.
+- After changing the data job, run its check, `node --test Scripts/update-weekend.test.mjs`, then run it
+  without publishing. It reads the last two events' documents again and takes up to two minutes:
+  `node Scripts/update-weekend.mjs --out build.noindex/weekend.json`.
   Compare the result with `git show origin/weekend-data:weekend.json`.
 - Tests and renders: none yet. The agreed next task adds `Scripts/test.sh` (logic) and
   `Scripts/shot.sh` (panels and the map, drawn offscreen) as command-line tools that never launch
@@ -79,6 +80,7 @@ is generated from `project.yml`.
 - **README images:** a change to the header, tower or telemetry makes `docs/media` and its alt text
   out of date.
 - **OpenF1** allows 30 requests a minute, so don't load replays over and over.
-- **The data job** runs far less often than its schedule says, and GitHub turns it off after 60 days
-  without repo activity. Before a race weekend, check `gh run list --workflow weekend-data.yml`.
+- **The data job** is started by a job on the owner's cron-job.org account, not by GitHub's schedule, and
+  stops when that job's GitHub token expires. Before a race weekend, check that
+  `gh run list --workflow weekend-data.yml` shows a run every 15 minutes.
 - **The signing certificate** expires on 10 June 2027. Its replacement must be from the same team.

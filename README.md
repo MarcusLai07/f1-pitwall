@@ -200,7 +200,7 @@ Scripts/release.sh 0.2.0
 
 It sets the version, builds for Apple silicon and Intel, zips the app, tags `v0.2.0`, pushes and creates the GitHub release. The notes list the commits since the last release, or pass a Markdown file as the second argument.
 
-**The race brief's data.** A scheduled workflow ([`weekend-data.yml`](.github/workflows/weekend-data.yml)) reads the FIA's event documents with [`Scripts/update-weekend.mjs`](Scripts/update-weekend.mjs) and publishes `weekend.json` on the `weekend-data` branch: every 15 minutes over a race weekend, every 3 hours otherwise. Pirelli's compound nominations are kept by hand in [`data/nominations.json`](data/nominations.json), with [`Scripts/update-nominations.mjs`](Scripts/update-nominations.mjs).
+**The race brief's data.** A workflow ([`weekend-data.yml`](.github/workflows/weekend-data.yml)) reads the FIA's event documents with [`Scripts/update-weekend.mjs`](Scripts/update-weekend.mjs) and publishes `weekend.json` on the `weekend-data` branch. [cron-job.org](https://cron-job.org) starts it every 15 minutes, because GitHub's own schedule skips most of its runs. Pirelli's compound nominations are kept by hand in [`data/nominations.json`](data/nominations.json), with [`Scripts/update-nominations.mjs`](Scripts/update-nominations.mjs).
 
 **Screenshots.** Launched with `-PitWallReplay '<session as JSON>'`, Pit Wall loads that replay and plays it; add `-PitWallReplayAt 40` to start 40 minutes in and `-PitWallSelect 16,44` to pick drivers.
 
