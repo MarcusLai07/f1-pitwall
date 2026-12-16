@@ -80,6 +80,13 @@ func replayChecks(_ c: Checks) {
         c.expect(r.row("2", at: 181).tyre, TyreInfo(compound: "HARD", age: 1, isNew: true), "tyres after the stop")
     }
 
+    c.check("replay: each pit stop counts") {
+        var tables = race
+        tables["pit"]!.append(["date": time(170), "driver_number": 2, "lane_duration": 25])
+        let r = try Replay(tables)
+        c.expect([119, 121, 169, 171].map { r.row("2", at: $0).pitStops }, [0, 1, 1, 2], "stops")
+    }
+
     c.check("replay: a car that retires is out half a minute after its last lap") {
         // Car 3's only lap ends at 1:33
         let r = try Replay(race)

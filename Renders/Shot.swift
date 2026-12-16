@@ -51,7 +51,11 @@ enum Shot: String {
         if self == .board || self == .radio {
             // The clips' lengths come from F1 every time; offline, the list is drawn without them
             let listed = store.radio.clips.prefix(self == .board ? 5 : 7)
-            try? wait(10, for: "the clips' lengths") { listed.allSatisfy { store.radio.lengths[$0.url] != nil } }
+            do {
+                try wait(10, for: "the clips' lengths") { listed.allSatisfy { store.radio.lengths[$0.url] != nil } }
+            } catch {
+                say("Drawn without some of the radio clips' lengths: offline, or F1 didn't send them")
+            }
         }
         return try offscreen.image()
     }
@@ -101,9 +105,9 @@ enum Shot: String {
             guard let standings = Championship.shared.standings else { return false }
             return try season(standings.season)
         case .calendar:
-            // Which season it shows depends on whether the next one is out, so on both
-            let seasons = SeasonSchedule.shared.seasons.keys
-            return try !seasons.isEmpty && seasons.allSatisfy(season)
+            // Which season it shows depends on whether the next one is out, so on having asked for both
+            let schedule = SeasonSchedule.shared
+            return try !schedule.seasons.isEmpty && !schedule.seasons.values.contains(.loading) && season(schedule.calendarSeason)
         default:
             return true
         }

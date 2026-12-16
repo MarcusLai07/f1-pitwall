@@ -82,6 +82,10 @@ func carPlaceChecks(_ c: Checks) {
         c.expect(track.place(at: 60), 0, "at the line")
         c.expect(track.place(at: 84), 0, "just under half a minute in")
         c.expect(track.place(at: 86), nil, "over half a minute in")
+        track.flags = [:]
+        track.pass(0, at: 90)
+        c.expect(track.inPit(at: 91), false, "out again")
+        c.expect(close(track.place(at: 91), 0.11, within: 0.02), "back on track: \(track.told(at: 91))")
     }
 
     c.check("car place: a car that retired or went quiet is off the map") {
