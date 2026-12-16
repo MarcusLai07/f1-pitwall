@@ -9,12 +9,13 @@
 # The first run downloads the race it draws from OpenF1, which takes about half a minute.
 set -euo pipefail
 out=${2:-}
+[[ -z $out || $out = *.png ]] || { echo "The picture's name must end in .png: $out" >&2; exit 1; }
 [[ -z $out || $out = /* ]] || out=$PWD/$out
 cd "$(dirname "$0")/.."
 source Scripts/build-tool.sh
 
 # A render that fails leaves no older picture to mistake for it
-[[ $out != *.png ]] || rm -f "$out"
+[[ -z $out ]] || rm -f "$out"
 build_tool PitWallRenders
 if [ $# -ge 2 ]; then set -- "$1" "$out" "${@:3}"; fi
 "$TOOL" "$@"

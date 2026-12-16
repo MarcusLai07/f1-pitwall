@@ -38,8 +38,10 @@ is generated from `project.yml`.
   `PitWall.xcodeproj`: a worker generates it to build, restores it before reporting, and the lead
   generates it again after joining the lanes.
 - **Prove:** the checks above: the build and `Scripts/test.sh` for every change, and for a change on
-  screen a render of each panel it touches. `Scripts/shot.sh` can't draw the Sessions sheet, the
-  update pop-over, or anything that moves, so report those as not checked.
+  screen a render of each panel it touches. `Scripts/shot.sh` draws a paused race, and the first tab
+  of the brief and the championship. Report the rest as not checked: other tabs, the map's 3D and
+  follow views, the empty board, live timing, the Sessions sheet, the update pop-over, and anything
+  that moves.
 - **Integrate:** every change goes this way, quick fixes too. Work on a branch, never on `main`, and
   commit there without asking, each commit ending with the `Co-Authored-By` trailer. When the owner
   says the work is ready, push the branch and open a pull request. The owner merges it, as a squash,

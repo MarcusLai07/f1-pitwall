@@ -59,7 +59,7 @@ func carPlaceChecks(_ c: Checks) {
         let track = Track()
         track.lap(from: 0, each: 10)
         // F1 clears the lap as the car passes mini-sector 1, whose colour stays from the lap before
-        track.statuses = [2049, 0, 0, 0, 0, 0]
+        track.statuses["1"] = [2049, 0, 0, 0, 0, 0]
         track.send(at: 70)
         c.expect(close(track.place(at: 71), 0.11, within: 0.02), "a second later: \(track.told(at: 71))")
     }
@@ -68,7 +68,7 @@ func carPlaceChecks(_ c: Checks) {
         let track = Track()
         for i in 0..<4 { track.pass(i, at: Double(i) * 10) }
         let expected = track.place(at: 38)
-        track.statuses[1] = 2048
+        track.statuses["1"]![1] = 2048
         track.send(at: 35)
         c.expect(track.place(at: 38), expected, "three seconds on")
     }
@@ -76,7 +76,7 @@ func carPlaceChecks(_ c: Checks) {
     c.check("car place: in the pit lane it's at the line, then off the map in its garage") {
         let track = Track()
         for i in 0..<6 { track.pass(i, at: Double(i) * 10) }
-        track.flags = #""InPit": true, "#
+        track.flags["1"] = #""InPit": true, "#
         track.send(at: 55)
         c.expect(track.inPit(at: 60), true, "in the lane")
         c.expect(track.place(at: 60), 0, "at the line")
@@ -91,7 +91,7 @@ func carPlaceChecks(_ c: Checks) {
         c.expect(quiet.place(at: 121), nil, "gone after 121 s")
         let out = Track()
         out.pass(0, at: 0)
-        out.flags = #""Retired": true, "#
+        out.flags["1"] = #""Retired": true, "#
         out.send(at: 5)
         c.expect(out.place(at: 6), nil, "retired")
     }
@@ -99,9 +99,27 @@ func carPlaceChecks(_ c: Checks) {
     c.check("car place: after a seek, nothing is left from where the replay was") {
         let track = Track()
         for i in 0..<4 { track.pass(i, at: Double(i) * 10) }
-        track.statuses = [0, 0, 0, 0, 0, 0]
+        track.statuses = [:]
         track.send(at: 40, jump: true)
         c.expect(track.place(at: 41), nil, "place")
+    }
+
+    c.check("car place: after a seek, a car goes at the others' pace until it has its own") {
+        let track = Track()
+        for car in ["2", "3", "4"] { track.lap(from: 0, each: 20, car: car) }
+        track.statuses = [:]
+        track.send(at: 200, jump: true)
+        track.pass(0, at: 210)
+        // They took 20 s through mini-sector 2, a tenth of the lap: half of it is done in 10 s
+        c.expect(close(track.place(at: 220), 0.15), "halfway in time: \(track.told(at: 220))")
+    }
+
+    c.check("car place: after a seek, a car already in the pits is in its garage") {
+        let track = Track()
+        track.pass(0, at: 0)
+        track.flags["1"] = #""InPit": true, "#
+        track.send(at: 100, jump: true)
+        c.expect(track.place(at: 101), nil, "off the map at once")
     }
 }
 
@@ -113,39 +131,43 @@ private let layout = MiniSectorLayout(counts: [2, 2, 2], sectors: [0.2, 0.7], la
 private func close(_ a: Double?, _ b: Double, within: Double = 1e-9) -> Bool { a.map { abs($0 - b) <= within } ?? false }
 private func close(_ a: [Double], _ b: [Double]) -> Bool { a.count == b.count && zip(a, b).allSatisfy { close($0, $1) } }
 
-/// One car on it, followed by a store as the board's is, with a clock the check sets. Seconds.
+/// Four cars on it, followed by a store as the board's is, with a clock the check sets. Most
+/// checks only move car 1. Seconds.
 @MainActor
 private final class Track {
     private let store = PitwallStore(account: F1Account(keychain: false))
     private var now = 0.0
-    /// The car's mini-sectors as F1 sends them: 0 until it passes
-    var statuses = [0, 0, 0, 0, 0, 0]
-    /// Other fields of the car's timing, as JSON
-    var flags = ""
+    /// Each car's mini-sectors as F1 sends them: 0 until it passes, as for a car with none here
+    var statuses: [String: [Int]] = [:]
+    /// Other fields of each car's timing, as JSON
+    var flags: [String: String] = [:]
 
     init() {
         store.wallNow = { [unowned self] in MainActor.assumeIsolated { self.now * 1000 } }
         send(at: -1)
     }
 
-    /// The car's timing as it stands, reaching the board at `t`
+    /// The cars' timing as it stands, reaching the board at `t`
     func send(at t: Double, jump: Bool = false) {
         now = t
-        let sectors = [0, 2, 4].map { #"{"Segments": [{"Status": \#(statuses[$0])}, {"Status": \#(statuses[$0 + 1])}]}"# }
-        let timing = #"{"Lines": {"1": {\#(flags)"Sectors": [\#(sectors.joined(separator: ", "))]}}}"#
-        store.replace(["TimingData": try! JSON.parse(timing)], clock: nil, jump: jump)
+        let lines = ["1", "2", "3", "4"].map { car in
+            let passed = statuses[car] ?? [0, 0, 0, 0, 0, 0]
+            let sectors = [0, 2, 4].map { #"{"Segments": [{"Status": \#(passed[$0])}, {"Status": \#(passed[$0 + 1])}]}"# }
+            return #""\#(car)": {\#(flags[car] ?? "")"Sectors": [\#(sectors.joined(separator: ", "))]}"#
+        }
+        store.replace(["TimingData": try! JSON.parse(#"{"Lines": {\#(lines.joined(separator: ", "))}}"#)], clock: nil, jump: jump)
     }
 
-    /// The car passes the end of mini-sector `i` (from 0); the first also starts a new lap
-    func pass(_ i: Int, at t: Double) {
-        if i == 0 { statuses = [0, 0, 0, 0, 0, 0] }
-        statuses[i] = 2049
+    /// A car passes the end of mini-sector `i` (from 0); the first also starts a new lap
+    func pass(_ i: Int, at t: Double, car: String = "1") {
+        if i == 0 { statuses[car] = [0, 0, 0, 0, 0, 0] }
+        statuses[car]![i] = 2049
         send(at: t)
     }
 
     /// A whole lap, passing each mini-sector `each` seconds after the last
-    func lap(from t: Double, each: Double) {
-        for i in 0..<6 { pass(i, at: t + Double(i + 1) * each) }
+    func lap(from t: Double, each: Double, car: String = "1") {
+        for i in 0..<6 { pass(i, at: t + Double(i + 1) * each, car: car) }
     }
 
     func place(at t: Double) -> Double? { store.progress.place("1", at: t * 1000, layout)?.fraction }

@@ -6,6 +6,9 @@ struct ShotError: LocalizedError {
     init(_ message: String) { errorDescription = message }
 }
 
+/// To stderr, beside the picture's name on stdout
+func say(_ message: String) { FileHandle.standardError.write(Data((message + "\n").utf8)) }
+
 /// What can be drawn. The drawer's tabs each have their own; `drawer` is race control.
 enum Shot: String {
     case board, map, tower, telemetry, sectors, radio, tyres
@@ -37,6 +40,14 @@ enum Shot: String {
         if self != .championship && self != .calendar { try Race.open(in: store) }
         let offscreen = Offscreen(try view(store), size: size ?? usualSize, titled: self == .board)
         try wait(60, for: "\(rawValue)'s data") { try loaded(store) }
+        if self == .brief {
+            // These go for good as the race gets older: forecasts are kept three months, and the
+            // FIA's documents and the tyres are published for the season under way
+            let brief = BriefModel.shared(for: store)
+            try? wait(10, for: "the tyres") { brief.compounds != nil }
+            let without = [brief.weather == .missing ? "weather" : nil, brief.covered ? nil : "FIA documents", brief.compounds == nil ? "tyre compounds" : nil].compactMap { $0 }
+            if !without.isEmpty { say("Drawn without the brief's \(without.joined(separator: ", ")): offline, or the race is too old") }
+        }
         if self == .board || self == .radio {
             // The clips' lengths come from F1 every time; offline, the list is drawn without them
             let listed = store.radio.clips.prefix(self == .board ? 5 : 7)
@@ -81,11 +92,9 @@ enum Shot: String {
         case .brief:
             let brief = BriefModel.shared(for: store)
             if let problem = brief.problem { throw ShotError("The brief didn't load: \(problem)") }
-            if brief.weather == .missing { throw ShotError("The brief's weather didn't load") }
             if brief.strategy == .missing { throw ShotError("The brief's past races didn't load") }
             if brief.stake == .missing { throw ShotError("The brief's standings didn't load") }
-            if brief.weekendLoaded && brief.updatedAt == nil { throw ShotError("The brief's weekend.json didn't load") }
-            return brief.weather != .loading && brief.strategy != .loading && brief.stake != .loading && brief.weekendLoaded && brief.compounds != nil
+            return brief.weather != .loading && brief.strategy != .loading && brief.stake != .loading && brief.weekendLoaded
         case .championship:
             if case .failed(let problem)? = Championship.shared.entry { throw ShotError("The standings didn't load: \(problem)") }
             // Who can still win the title comes from the races left

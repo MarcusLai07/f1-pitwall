@@ -120,6 +120,32 @@ func replayChecks(_ c: Checks) {
         c.expect(r.rows(at: 1201).filter(\.knockedOut).compactMap { Int($0.num) }.sorted(), [16, 17, 18, 19, 20], "in part 2")
     }
 
+    c.check("replay: practice shows gaps between best laps") {
+        let r = try Replay(practice, session: session(type: "Practice"))
+        c.expect(r.row("2", at: 192).gap, "+1.000", "after a lap each")
+        c.expect(r.row("2", at: 276).gap, "+6.000", "once car 1 goes quicker")
+    }
+
+    c.check("replay: between runs in practice, a car is in its garage") {
+        let r = try Replay(practice, session: session(type: "Practice"))
+        c.expect(r.row("1", at: 99).status, .pit, "before its first run")
+        c.expect(r.row("1", at: 101).status, .pitOut, "leaving")
+        c.expect(r.row("1", at: 200).status, .run, "on its run")
+        c.expect(r.row("1", at: 281).status, .pit, "after its run")
+        c.expect(r.row("1", at: 899).status, .pit, "just before the next")
+        c.expect(r.row("1", at: 901).status, .pitOut, "leaving again")
+    }
+
+    c.check("replay: a lap through the garage counts, but shows no time") {
+        // Car 2's second lap is timed past the start of its third, which is also through the garage
+        let r = try Replay(practice, session: session(type: "Practice"))
+        c.expect(r.row("2", at: 699).laps, 1, "laps, during the first")
+        c.expect(r.row("2", at: 701).laps, 2, "laps, as the next one starts")
+        c.expect(r.row("2", at: 1199).laps, 2, "laps, during the second")
+        c.expect(r.row("2", at: 1201).laps, 3, "laps, after it")
+        c.expect(r.row("2", at: 1201).lastLap.value, "1:31.000", "last lap with a time")
+    }
+
     c.check("replay: tables with no laps or places are an error, not an empty board") {
         c.expectThrows("empty tables") { _ = try OpenF1Timing.build(session: session(type: "Race"), tables: [:]) }
     }
@@ -164,8 +190,8 @@ private func driver(_ num: Int, _ tla: String) -> [String: Any] {
     ["driver_number": num, "name_acronym": tla, "team_name": "Team \(num)", "team_colour": "3366CC"]
 }
 
-private func lap(_ num: Int, _ n: Int, from t: Double?, _ sectors: [Double], total: Double) -> [String: Any] {
-    var row: [String: Any] = ["driver_number": num, "lap_number": n, "lap_duration": total, "is_pit_out_lap": false]
+private func lap(_ num: Int, _ n: Int, from t: Double?, _ sectors: [Double], total: Double, pitOut: Bool = false) -> [String: Any] {
+    var row: [String: Any] = ["driver_number": num, "lap_number": n, "lap_duration": total, "is_pit_out_lap": pitOut]
     if let t { row["date_start"] = time(t) }
     for (k, s) in sectors.enumerated() {
         row["duration_sector_\(k + 1)"] = s
@@ -210,6 +236,21 @@ private let race: [String: [[String: Any]]] = [
         ["driver_number": 2, "position": 2, "number_of_laps": 2, "dnf": false, "dns": false],
         ["driver_number": 3, "position": 3, "number_of_laps": 1, "dnf": true, "dns": false],
     ],
+]
+
+/// Two cars in practice. Car 1 does two laps, then one more at 15:00; car 2 goes through the garage on laps 2 and 3.
+private let practice: [String: [[String: Any]]] = [
+    "drivers": [driver(1, "ONE"), driver(2, "TWO")],
+    "laps": [
+        lap(1, 1, from: 100, [30, 30, 30], total: 90, pitOut: true),
+        lap(1, 2, from: 190, [25, 30, 30], total: 85),
+        lap(1, 3, from: 900, [30, 30, 30], total: 90, pitOut: true),
+        lap(2, 1, from: 100, [31, 30, 30], total: 91, pitOut: true),
+        lap(2, 2, from: 191, [30, 30, 540], total: 600),
+        lap(2, 3, from: 700, [30, 30, 440], total: 500),
+        lap(2, 4, from: 1200, [30, 30, 30], total: 90),
+    ],
+    "race_control": [["date": time(0), "category": "SessionStatus", "message": "SESSION STARTED"]],
 ]
 
 /// A lap from each car in part 1, and from the first 16 in part 2. Part 2 starts at 20:00, part 3 at 40:00.

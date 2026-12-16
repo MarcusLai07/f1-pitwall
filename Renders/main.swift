@@ -41,7 +41,7 @@ MainActor.assumeIsolated {
         print("\(args[2]): \(image.width) × \(image.height)")
         exit(0)
     } catch {
-        FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
+        say(error.localizedDescription)
         exit(1)
     }
 }
