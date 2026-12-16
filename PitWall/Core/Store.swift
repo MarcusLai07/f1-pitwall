@@ -48,7 +48,8 @@ final class PitwallStore {
     let banners = BannerFeed()
 
     /// Features that keep their own record of the session hook in here
-    init() {
+    init(account: F1Account? = nil) {
+        self.account = account ?? F1Account()
         onStateChange { store, jump in store.history.stateChanged(store, jump: jump) }
         onStateChange { store, jump in store.banners.update(store, jump: jump) }
         onStateChange { store, jump in store.progress.update(store, jump: jump) }
@@ -105,7 +106,7 @@ final class PitwallStore {
         didSet { UserDefaults.standard.set(liveDelay, forKey: "liveDelay") }
     }
 
-    let account = F1Account()
+    let account: F1Account
     /// Team radio: the clips up to the board's time, playback and transcripts (Features/Radio)
     let radio = TeamRadioModel()
     /// The session's laps, pit stops, stints and stewards' cases, and the drawer (Features/History)

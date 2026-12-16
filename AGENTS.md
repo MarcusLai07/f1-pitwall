@@ -20,9 +20,13 @@ is generated from `project.yml`.
 - After changing the data job, run it without publishing. It reads every document on the FIA's site
   again and takes about two minutes: `node Scripts/update-weekend.mjs --out build.noindex/weekend.json`.
   Compare the result with `git show origin/weekend-data:weekend.json`.
-- Tests and renders: none yet. The agreed next task adds `Scripts/test.sh` (logic) and
-  `Scripts/shot.sh` (panels and the map, drawn offscreen) as command-line tools that never launch
-  the app. That change updates this section.
+- Check the logic: `Scripts/test.sh`, or `Scripts/test.sh <word>` for the checks with that word in
+  their name. The checks are in `Tests/` and use made-up data. Pull requests run them too.
+- See a change on screen: `Scripts/shot.sh <panel> build.noindex/<panel>.png`, then look at the
+  image. It draws the board, the map or one panel offscreen; run it with nothing after it for the
+  list. The first run downloads a race from OpenF1 and keeps it.
+- Both are command-line tools built from the app's own code. They never launch the app, show a
+  window or ask for the Keychain.
 
 **Stations**
 
@@ -30,11 +34,12 @@ is generated from `project.yml`.
   ask before pulling.
 - **Shape and Plan:** designs, mock-ups, plans and release notes go in the main checkout's `notes/`,
   never a worktree's. It's git-ignored, so a worktree's copy is deleted with it.
-- **Build:** logic is test-first once `Scripts/test.sh` exists. In a team, only the lead commits
+- **Build:** logic is test-first, with `Scripts/test.sh`. In a team, only the lead commits
   `PitWall.xcodeproj`: a worker generates it to build, restores it before reporting, and the lead
   generates it again after joining the lanes.
-- **Prove:** the checks above. Until `Scripts/shot.sh` exists, report a change on screen as not
-  checked, unless you rendered it offscreen another way.
+- **Prove:** the checks above: the build and `Scripts/test.sh` for every change, and for a change on
+  screen a render of each panel it touches. `Scripts/shot.sh` can't draw the Sessions sheet, the
+  update pop-over, or anything that moves, so report those as not checked.
 - **Integrate:** every change goes this way, quick fixes too. Work on a branch, never on `main`, and
   commit there without asking, each commit ending with the `Co-Authored-By` trailer. When the owner
   says the work is ready, push the branch and open a pull request. The owner merges it, as a squash,

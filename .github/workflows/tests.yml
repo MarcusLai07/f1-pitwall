@@ -1,0 +1,26 @@
+# Runs the logic checks (Scripts/test.sh) on every pull request. Renders aren't run here: they
+# need the race from OpenF1, and someone to look at them.
+name: Tests
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install --quiet xcodegen
+
+      - name: Run the checks
+        run: Scripts/test.sh

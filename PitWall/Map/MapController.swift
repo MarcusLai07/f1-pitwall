@@ -187,15 +187,29 @@ final class MapController: NSObject, MTKViewDelegate {
         guard let renderer else { return }
         let size = view.drawableSize
         guard size.width > 0, size.height > 0 else { return }
-        let scale = Float(size.width / max(view.bounds.width, 1))
+        renderer.draw(in: view, frame: frame(size, scale: size.width / max(view.bounds.width, 1)))
+    }
+
+    private func frame(_ size: CGSize, scale: CGFloat) -> MapFrame {
         var frame = MapFrame(
             mvp: camera.viewProjection(aspect: Float(size.width / size.height)) * camera.model,
             viewport: SIMD2(Float(size.width), Float(size.height)),
-            scale: scale
+            scale: Float(scale)
         )
         frame.cars = cars
         frame.labels = labels
-        renderer.draw(in: view, frame: frame)
+        return frame
+    }
+
+    /// The map as it stands, at `size` in pixels, for a window that's never on screen: nothing
+    /// draws there, or moves the camera to where it's going (Scripts/shot.sh)
+    func snapshot(_ size: CGSize, scale: CGFloat) -> CGImage? {
+        guard let renderer, let shape else { return nil }
+        storeChanged()
+        camera.setAspect(shape.scene.frameSamples, aspect: Double(size.width / size.height))
+        for _ in 0..<300 where !camera.step(0.1) { break }
+        _ = buildCars(learning: false)
+        return renderer.snapshot(width: Int(size.width), height: Int(size.height), frame: frame(size, scale: scale), background: .zero)
     }
 
     // MARK: Store

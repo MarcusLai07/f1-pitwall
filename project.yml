@@ -47,3 +47,27 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.marcuslai.PitWall
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         MTL_FAST_MATH: YES
+  # The tools below check the app's work without launching it. Each compiles the app's own code
+  # without its launch file, so neither is an app and macOS never registers one.
+  # The logic checks (Scripts/test.sh)
+  PitWallChecks:
+    type: tool
+    platform: macOS
+    sources:
+      - path: PitWall
+        excludes: ["App/**", "Resources/**"]
+      - Tests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.marcuslai.PitWall.Checks
+  # Panels and the map drawn to a PNG, offscreen (Scripts/shot.sh)
+  PitWallRenders:
+    type: tool
+    platform: macOS
+    sources:
+      - path: PitWall
+        excludes: ["App/**", "Resources/**"]
+      - Renders
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.marcuslai.PitWall.Renders
