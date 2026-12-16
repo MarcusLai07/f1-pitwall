@@ -6,3 +6,6 @@ DerivedData/
 *.xcworkspace/xcuserdata/
 dist/
 notes/
+node_modules/
+.trigger/
+.env*

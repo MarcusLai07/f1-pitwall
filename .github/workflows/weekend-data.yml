@@ -2,13 +2,13 @@
 # (Scripts/update-weekend.mjs) and publishes weekend.json on the `weekend-data` branch,
 # which every copy of Pit Wall fetches. The branch holds one commit that's replaced
 # each time the data changes, so main's history stays clean.
+#
+# Timer/, a scheduled task on Trigger.dev, starts it every 15 minutes. GitHub's own schedule
+# isn't used: asked for the same, it ran about twice a day, and it's switched off after
+# 60 days without repo activity.
 name: Weekend data
 
-on:
-  schedule:
-    - cron: "*/15 * * * 4,5,6,0" # Thu–Sun (race weekends): every 15 minutes
-    - cron: "0 */3 * * 1,2,3" # Mon–Wed: every 3 hours (late decisions, next event's first notes)
-  workflow_dispatch:
+on: workflow_dispatch
 
 permissions:
   contents: write
