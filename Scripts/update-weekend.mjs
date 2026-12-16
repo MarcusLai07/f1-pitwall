@@ -19,7 +19,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const FIA = "https://www.fia.com";
+const FIA = process.env.PITWALL_FIA_URL ?? "https://www.fia.com"; // the check points it at a fake site
 const INDEX = `${FIA}/documents/championships/fia-formula-one-world-championship-14`;
 const UA = { "User-Agent": "Mozilla/5.0" };
 
@@ -80,9 +80,10 @@ function publishedIso(stamp, zone) {
 /** The documents listed for the event a page shows expanded */
 function parseDocs(page) {
   const docs = [];
-  const re = /<a href="(\/system\/files\/decision-document\/[^"]+\.pdf)"[^>]*>[\s\S]*?<div class="title">([\s\S]*?)<\/div>[\s\S]*?date-display-single">([^<]+)<\/span>\s*([A-Z]{3,4})?/g;
+  // Most are in decision-document/; some, nearly all from after the race, are in documents/
+  const re = /<a href="(\/system\/files\/[^"]+\.pdf)"[^>]*>[\s\S]*?<div class="title">([\s\S]*?)<\/div>[\s\S]*?date-display-single">([^<]+)<\/span>\s*([A-Z]{3,4})?/g;
   for (const m of page.matchAll(re)) {
-    const full = decode(m[2]);
+    const full = decode(m[2].replace(/<[^>]*>/g, " ")); // some titles sit in nested divs
     const num = Number(/^Doc (\d+)/i.exec(full)?.[1]) || null;
     docs.push({ num, title: full.replace(/^Doc \d+\s*-\s*/i, ""), url: FIA + m[1], published: publishedIso(m[3], m[4]) });
   }
@@ -133,6 +134,8 @@ function parseNotes(text) {
 
 // ---- Stewards' decisions ----------------------------------------------------------------
 
+/** Where a decision's table starts; a right of review's letter has none */
+const TABLE = /^\s{0,3}(?:No \/ Driver|Fact)\s/m;
 const FIELD = /^\s{0,3}(No \/ Driver|Competitor|Time|Session|Fact|Infringement|Decision|Reason)\s+(.*)$/;
 
 function parseDecision(text) {
@@ -219,6 +222,40 @@ const codeOf = (driver) => {
 };
 const docRef = (d) => ({ num: d.num, title: d.title, url: d.url, published: d.published });
 
+// ---- Rights of review -------------------------------------------------------------------
+
+const REVIEW = /right\s+of\s+review/i;
+const reviewSummons = (title) => /^summons\b/i.test(title) && REVIEW.test(title);
+
+// Only what decides the petition itself: a letter can also rule on the deposit or other requests
+const REVIEW_OUTCOMES = [
+  ["Review accepted", /^there is a significant and relevant new element/i],
+  ["Review rejected", /^there is (?:no|not a) significant|^the petitions?\b.*(?:does not meet|reject|dismiss|denied|inadmissible|not admissible)/i],
+];
+
+/** A right of review is decided in a letter: numbered decisions among their reasons, and no table */
+function parseReview(text, title) {
+  if (TABLE.test(text)) return null;
+  if (!REVIEW.test(title) && !/petitions?\s+for\s+(?:a\s+right\s+of\s+)?review/i.test(text)) return null;
+  // "Decision 2: The petition does not meet…": its first sentence, past any "Document no. 62"
+  const decisions = [...text.matchAll(/^\s{0,3}Decision \d+:\s*([\s\S]+?(?<!\b[Nn]o)\.)(?=\s)/gm)].map((m) => m[1].replace(/\s+/g, " "));
+  const outcomeOf = (decision) => REVIEW_OUTCOMES.find(([, re]) => re.test(decision))?.[0];
+  const outcomes = new Set(decisions.map(outcomeOf).filter(Boolean));
+  // An accepted review's second letter lists what it orders under bare "DECISION 1" headings
+  // instead. Anywhere else, the same words would be what the team asked for.
+  const rescinded = !decisions.length && /^\s*decision 1\b[\s\S]*^\s*(?:[a-z]\.\s*)?the penalty be rescinded\b/im.test(text);
+  return {
+    fact: REVIEW.test(title) ? title.replace(/^decision\s*-\s*/i, "") : "Right of Review",
+    decision: decisions.findLast(outcomeOf) ?? decisions.at(-1),
+    kind: "info",
+    label: rescinded ? "Penalty rescinded" : outcomes.size === 1 ? [...outcomes][0] : "Right of Review",
+  };
+}
+
+/** The documents a text names: "(Documents 65 and 66)", "documents 72 & 73", "Document no. 62" */
+const citedIn = (text) =>
+  [...text.matchAll(/\bDocuments?\s+(?:numbered\s+|no\.\s*)?(\d+(?:(?:\s*(?:,|&|\band\b))+\s*\d+)*)/gi)].flatMap((m) => m[1].match(/\d+/g).map(Number));
+
 // ---- One event ------------------------------------------------------------------------
 
 async function buildEvent(name, docs, before) {
@@ -231,12 +268,12 @@ async function buildEvent(name, docs, before) {
   // Tyres: the newest Pirelli preview (V2 supersedes the first)
   const pirelli = latest(/pirelli preview/i);
   if (pirelli) {
-    ev.tyres = before?.tyres?.doc?.url === pirelli.url ? before.tyres : { ...(parsePirelli(await pdfText(pirelli.url)) ?? {}), doc: docRef(pirelli) };
+    ev.tyres = before?.tyres?.doc?.url === pirelli.url ? { ...before.tyres, doc: docRef(pirelli) } : { ...(parsePirelli(await pdfText(pirelli.url)) ?? {}), doc: docRef(pirelli) };
     if (!ev.tyres.hard) delete ev.tyres;
   }
 
   const notes = latest(/race director'?s (?:competition|event) notes/i);
-  if (notes) ev.notes = before?.notes?.doc?.url === notes.url ? before.notes : { doc: docRef(notes), sections: parseNotes(await pdfText(notes.url)) };
+  if (notes) ev.notes = before?.notes?.doc?.url === notes.url ? { ...before.notes, doc: docRef(notes) } : { doc: docRef(notes), sections: parseNotes(await pdfText(notes.url)) };
 
   const pu = latest(/pu elements used/i) ?? latest(/new pu elements/i);
   if (pu) ev.puReport = docRef(pu);
@@ -245,7 +282,7 @@ async function buildEvent(name, docs, before) {
   const stewards = [];
   for (const d of docs) {
     if (!/^(infringement|decision|offence)\b/i.test(d.title)) continue;
-    if (reuse.has(d.url)) {
+    if (reuse.get(d.url)?.label) { // no label: its PDF couldn't be read last time
       stewards.push(reuse.get(d.url));
       continue;
     }
@@ -254,10 +291,20 @@ async function buildEvent(name, docs, before) {
       Object.assign(entry, { kind: "laps-deleted", label: "Lap times deleted", session: /^Infringement - (.+?) Deleted/i.exec(d.title)?.[1] });
     } else {
       try {
-        const p = parseDecision(await pdfText(d.url));
-        const o = outcome(p.decision, d.title);
-        Object.assign(entry, p, { code: codeOf(p.driver), kind: o.kind, label: o.label, grid: gridPenalty(p.decision) ?? undefined });
-        if (p.car && !entry.cars.includes(p.car)) entry.cars.unshift(p.car);
+        const text = await pdfText(d.url);
+        const review = parseReview(text, d.title);
+        if (review) Object.assign(entry, review);
+        else {
+          const p = parseDecision(text);
+          const o = outcome(p.decision, d.title);
+          Object.assign(entry, p, { code: codeOf(p.driver), kind: o.kind, label: o.label, grid: gridPenalty(p.decision) ?? undefined });
+          if (p.car && !entry.cars.includes(p.car)) entry.cars.unshift(p.car);
+        }
+        // It opens with the summonses it answers, "summoned (documents 72 & 73)", and can name only one
+        // of their cars, or just the team
+        const cited = citedIn(text.split(TABLE)[0]);
+        const answered = docs.filter((o) => /^summons\b/i.test(o.title) && cited.includes(o.num) && (!review || reviewSummons(o.title)));
+        entry.cars = [...new Set([...entry.cars, ...answered.flatMap((o) => carsIn(o.title))])];
       } catch (e) {
         console.warn(`Couldn't read ${d.url}: ${e.message}`);
         Object.assign(entry, { kind: "info", label: "" });
@@ -267,11 +314,14 @@ async function buildEvent(name, docs, before) {
   }
   ev.stewards = stewards;
 
-  // Summonses no later decision has answered yet (matched by car number)
+  // Summonses nothing later has answered yet: a decision on the same car, or for a right of review,
+  // a decision on the review (its title may name no car) or the petition's withdrawal
   const decided = stewards.map((s) => ({ num: s.num ?? 0, cars: s.cars }));
+  const reviewed = [...stewards.filter((s) => REVIEW.test(s.title) || REVIEW.test(s.fact)), ...docs.filter((d) => REVIEW.test(d.title) && /withdraw/i.test(d.title))];
   ev.pending = docs
     .filter((d) => /^summons\b/i.test(d.title))
     .filter((d) => {
+      if (reviewSummons(d.title)) return !reviewed.some((r) => r.num > d.num);
       const cars = carsIn(d.title);
       return !decided.some((s) => s.num > (d.num ?? 0) && (cars.length === 0 || cars.some((c) => s.cars.includes(c))));
     })
@@ -300,38 +350,45 @@ const gridEntry = (s) => ({ car: s.car, driver: s.driver, code: s.code, team: s.
 
 // ---- Main ------------------------------------------------------------------------------
 
+/** The last published file goes out again as it was, so nothing is published */
+function keepPrevious(why) {
+  console.log(why);
+  if (outPath !== arg("prev")) writeFileSync(outPath, JSON.stringify(prev, null, 1) + "\n");
+}
+
+/** Nothing to read: normal before a season's first documents, a fault once some were published */
+function nothingListed(why) {
+  keepPrevious(why);
+  process.exit(prev.season === wantSeason ? 1 : 0);
+}
+
 const index = await html(INDEX);
 const seasons = [...index.matchAll(/season-(\d{4})-(\d+)/g)].map((m) => ({ year: Number(m[1]), path: m[0] }));
 const season = seasons.filter((s) => s.year === wantSeason).sort((a, b) => Number(b.path.split("-").at(-1)) - Number(a.path.split("-").at(-1)))[0];
-if (!season) {
-  console.error(`No ${wantSeason} season on the FIA documents page yet.`);
-  process.exit(0);
-}
+if (!season) nothingListed(`No ${wantSeason} season on the FIA documents page.`);
 const seasonUrl = `${INDEX}/season/${season.path}`;
 const seasonPage = await html(seasonUrl);
 // Newest first: the latest event is an expanded <div>, the rest are <a> links
 const eventNames = [...seasonPage.matchAll(/class="event-title[^"]*"[^>]*>\s*([^<]+?)\s*<\/(?:div|a)>/g)].map((m) => decode(m[1]));
-if (!eventNames.length) {
-  console.error("No events listed yet.");
-  process.exit(0);
-}
 
 const prevEvents = new Map((prev.season === wantSeason ? prev.events ?? [] : []).map((e) => [e.name, e]));
+if (eventNames.length < prevEvents.size) nothingListed("A published event is no longer listed.");
 const events = [];
 for (const [i, name] of eventNames.slice(0, 2).entries()) {
   const page = i === 0 ? seasonPage : await html(`${seasonUrl}/event/${encodeURIComponent(name)}`);
   const docs = parseDocs(page);
+  if (!docs.length && prevEvents.has(name)) nothingListed(`${name} no longer lists any documents.`);
   if (!docs.length) continue;
   const ev = await buildEvent(name, docs, prevEvents.get(name));
   ev.docsUrl = `${seasonUrl}/event/${encodeURIComponent(name)}`;
   events.push(ev);
 }
+if (!events.length) nothingListed("No events with documents listed.");
 
 const next = { season: wantSeason, events };
 const strip = (o) => JSON.stringify({ ...o, generatedAt: undefined });
 if (strip(next) === strip(prev)) {
-  console.log("No change.");
-  if (outPath !== arg("prev")) writeFileSync(outPath, JSON.stringify(prev, null, 1) + "\n");
+  keepPrevious("No change.");
 } else {
   writeFileSync(outPath, JSON.stringify({ generatedAt: new Date().toISOString(), ...next }, null, 1) + "\n");
   for (const e of events)

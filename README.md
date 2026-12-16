@@ -200,7 +200,7 @@ Scripts/release.sh 0.2.0
 
 It sets the version, builds for Apple silicon and Intel, zips the app, tags `v0.2.0`, pushes and creates the GitHub release. The notes list the commits since the last release, or pass a Markdown file as the second argument.
 
-**The race brief's data.** A scheduled workflow ([`weekend-data.yml`](.github/workflows/weekend-data.yml)) reads the FIA's event documents with [`Scripts/update-weekend.mjs`](Scripts/update-weekend.mjs) and publishes `weekend.json` on the `weekend-data` branch: every 15 minutes over a race weekend, every 3 hours otherwise. Pirelli's compound nominations are kept by hand in [`data/nominations.json`](data/nominations.json), with [`Scripts/update-nominations.mjs`](Scripts/update-nominations.mjs).
+**The race brief's data.** A workflow ([`weekend-data.yml`](.github/workflows/weekend-data.yml)) reads the FIA's event documents with [`Scripts/update-weekend.mjs`](Scripts/update-weekend.mjs) and publishes `weekend.json` on the `weekend-data` branch. [`Timer`](Timer), a scheduled task on [Trigger.dev](https://trigger.dev), starts it every 15 minutes, because GitHub's own schedule skips most of its runs. Pirelli's compound nominations are kept by hand in [`data/nominations.json`](data/nominations.json), with [`Scripts/update-nominations.mjs`](Scripts/update-nominations.mjs).
 
 **Checks.** `Scripts/test.sh` runs the logic checks, and `Scripts/shot.sh board board.png` draws the window, or any one panel, to an image. Neither opens the app. Pull requests run the checks.
 
@@ -221,6 +221,7 @@ It sets the version, builds for Apple silicon and Intel, zips the app, tags `v0.
 | `PitWall/Resources/Circuits` | Track outlines and 3D geometry for 24 circuits |
 | `Tests`, `Renders` | Logic checks, and panels drawn to a PNG: command-line tools, not part of the app |
 | `Scripts`, `data` | Releases, tests and renders, the race brief's data, the app icon |
+| `Timer` | The Trigger.dev task that starts the race brief's data job |
 
 </details>
 

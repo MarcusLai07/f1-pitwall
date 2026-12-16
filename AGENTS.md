@@ -17,8 +17,9 @@ is generated from `project.yml`.
   xcodebuild -project PitWall.xcodeproj -scheme PitWall -configuration Debug -destination "platform=macOS" -derivedDataPath build.noindex/debug CODE_SIGNING_ALLOWED=NO build -quiet
   ```
 
-- After changing the data job, run it without publishing. It reads every document on the FIA's site
-  again and takes about two minutes: `node Scripts/update-weekend.mjs --out build.noindex/weekend.json`.
+- After changing the data job, run its check, `node --test Scripts/update-weekend.test.mjs`, then run it
+  without publishing. It reads the last two events' documents again and takes up to two minutes:
+  `node Scripts/update-weekend.mjs --out build.noindex/weekend.json`.
   Compare the result with `git show origin/weekend-data:weekend.json`.
 - Check the logic: `Scripts/test.sh`, or `Scripts/test.sh <word>` for the checks with that word in
   their name. The checks are in `Tests/` and use made-up data. Pull requests run them too.
@@ -34,14 +35,14 @@ is generated from `project.yml`.
   ask before pulling.
 - **Shape and Plan:** designs, mock-ups, plans and release notes go in the main checkout's `notes/`,
   never a worktree's. It's git-ignored, so a worktree's copy is deleted with it.
-- **Build:** logic is test-first, with `Scripts/test.sh`. In a team, only the lead commits
-  `PitWall.xcodeproj`: a worker generates it to build, restores it before reporting, and the lead
-  generates it again after joining the lanes.
-- **Prove:** the checks above: the build and `Scripts/test.sh` for every change, and for a change on
-  screen a render of each panel it touches. `Scripts/shot.sh` draws a paused race, and the first tab
-  of the brief and the championship. Report the rest as not checked: other tabs, the map's 3D and
-  follow views, the empty board, live timing, the Sessions sheet, the update pop-over, and anything
-  that moves.
+- **Build:** logic is test-first, with `Scripts/test.sh`, or the data job's own check. In a team,
+  only the lead commits `PitWall.xcodeproj`: a worker generates it to build, restores it before
+  reporting, and the lead generates it again after joining the lanes.
+- **Prove:** the checks above: the build and `Scripts/test.sh` for every change, the data job's check
+  when it changed, and for a change on screen a render of each panel it touches. `Scripts/shot.sh`
+  draws a paused race, and the first tab of the brief and the championship. Report the rest as not
+  checked: other tabs, the map's 3D and follow views, the empty board, live timing, the Sessions
+  sheet, the update pop-over, and anything that moves.
 - **Integrate:** every change goes this way, quick fixes too. Work on a branch, never on `main`, and
   commit there without asking, each commit ending with the `Co-Authored-By` trailer. When the owner
   says the work is ready, push the branch and open a pull request. The owner merges it, as a squash,
@@ -59,8 +60,9 @@ is generated from `project.yml`.
   - If an update is bad, offer to run `gh release edit vX.Y.Z --prerelease`, which stops the app
     offering it. The fix goes out as a higher version.
 - **After it ships:** a mistake that came back gets a line under Gotchas.
-- There is no server, database or web page, so `deploy`, `backup-restore`, `postgres-standards`,
-  `auth-standards`, `db-exposure`, `abuse-protection`, `react-standards` and `prove-ui` don't apply.
+- Apart from `Timer/` (see Gotchas), there is no server, database or web page, so `deploy`,
+  `backup-restore`, `postgres-standards`, `auth-standards`, `db-exposure`, `abuse-protection`,
+  `react-standards` and `prove-ui` don't apply.
 
 **Never**
 
@@ -86,6 +88,10 @@ is generated from `project.yml`.
 - **README images:** a change to the header, tower or telemetry makes `docs/media` and its alt text
   out of date.
 - **OpenF1** allows 30 requests a minute, so don't load replays over and over.
-- **The data job** runs far less often than its schedule says, and GitHub turns it off after 60 days
-  without repo activity. Before a race weekend, check `gh run list --workflow weekend-data.yml`.
+- **The data job** is started by the task in `Timer/`, which runs on the owner's Trigger.dev account, not
+  by GitHub's schedule. A change there does nothing until the owner deploys it: in `Timer/`, `npm ci`, then
+  `npx trigger.dev@latest deploy --env prod`. It uses a GitHub token limited to this repo and to
+  "Actions: read and write", kept in Trigger.dev as `PITWALL_GITHUB_TOKEN`, and stops when that expires.
+  Before a race weekend, check that `gh run list --workflow weekend-data.yml` shows a run every 15 minutes,
+  all passing.
 - **The signing certificate** expires on 10 June 2027. Its replacement must be from the same team.
