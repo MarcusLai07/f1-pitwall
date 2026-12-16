@@ -53,8 +53,9 @@ is generated from `project.yml`.
   - If an update is bad, offer to run `gh release edit vX.Y.Z --prerelease`, which stops the app
     offering it. The fix goes out as a higher version.
 - **After it ships:** a mistake that came back gets a line under Gotchas.
-- There is no server, database or web page, so `deploy`, `backup-restore`, `postgres-standards`,
-  `auth-standards`, `db-exposure`, `abuse-protection`, `react-standards` and `prove-ui` don't apply.
+- Apart from `Timer/` (see Gotchas), there is no server, database or web page, so `deploy`,
+  `backup-restore`, `postgres-standards`, `auth-standards`, `db-exposure`, `abuse-protection`,
+  `react-standards` and `prove-ui` don't apply.
 
 **Never**
 
@@ -81,8 +82,9 @@ is generated from `project.yml`.
   out of date.
 - **OpenF1** allows 30 requests a minute, so don't load replays over and over.
 - **The data job** is started by the task in `Timer/`, which runs on the owner's Trigger.dev account, not
-  by GitHub's schedule. A change there does nothing until the owner deploys it: in `Timer/`,
-  `npx trigger.dev@latest deploy --env prod`. It uses a GitHub token limited to this repo's Actions, kept
-  in Trigger.dev as `PITWALL_GITHUB_TOKEN`, and stops when that expires. Before a race weekend, check that
-  `gh run list --workflow weekend-data.yml` shows a run every 15 minutes, all passing.
+  by GitHub's schedule. A change there does nothing until the owner deploys it: in `Timer/`, `npm ci`, then
+  `npx trigger.dev@latest deploy --env prod`. It uses a GitHub token limited to this repo and to
+  "Actions: read and write", kept in Trigger.dev as `PITWALL_GITHUB_TOKEN`, and stops when that expires.
+  Before a race weekend, check that `gh run list --workflow weekend-data.yml` shows a run every 15 minutes,
+  all passing.
 - **The signing certificate** expires on 10 June 2027. Its replacement must be from the same team.

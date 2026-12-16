@@ -322,6 +322,7 @@ const seasonPage = await html(seasonUrl);
 const eventNames = [...seasonPage.matchAll(/class="event-title[^"]*"[^>]*>\s*([^<]+?)\s*<\/(?:div|a)>/g)].map((m) => decode(m[1]));
 
 const prevEvents = new Map((prev.season === wantSeason ? prev.events ?? [] : []).map((e) => [e.name, e]));
+if (eventNames.length < prevEvents.size) nothingListed("A published event is no longer listed.");
 const events = [];
 for (const [i, name] of eventNames.slice(0, 2).entries()) {
   const page = i === 0 ? seasonPage : await html(`${seasonUrl}/event/${encodeURIComponent(name)}`);

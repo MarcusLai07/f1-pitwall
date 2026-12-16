@@ -167,3 +167,9 @@ test("fails when a published event no longer lists documents, and skips a new on
   prev.events.unshift({ name: "Newer Grand Prix" });
   await assert.rejects(run({ prev }));
 });
+
+test("fails when a published event is no longer listed", async () => {
+  const [event] = JSON.parse(await run()).events;
+
+  await assert.rejects(run({ prev: { season: 2026, events: [event, { name: "Older Grand Prix" }] } }));
+});
