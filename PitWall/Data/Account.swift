@@ -42,8 +42,10 @@ final class F1Account {
     private static let keychainAccount = "f1tv-token"
     private static let emailKey = "f1tv.email"
 
-    init() {
-        if let t = Keychain.read(service: Self.keychainService, account: Self.keychainAccount) {
+    /// Without the `keychain`, signed out: the tools that check the app (Tests, Renders) never read
+    /// the sign-in
+    init(keychain: Bool = true) {
+        if keychain, let t = Keychain.read(service: Self.keychainService, account: Self.keychainAccount) {
             use(t)
             email = UserDefaults.standard.string(forKey: Self.emailKey)
             if let expires, expires <= Date() { problem = "Your F1 TV sign-in has expired" }

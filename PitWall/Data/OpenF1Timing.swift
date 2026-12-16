@@ -53,10 +53,15 @@ enum OpenF1Timing {
             }
         }
         try Task.checkCancellation()
-        var builder = Builder(session: session, tables: data.mapValues(OpenF1.rows))
-        let built = try builder.build()
+        let built = try build(session: session, tables: data.mapValues(OpenF1.rows))
         progress(1)
         return built
+    }
+
+    /// A session's frames from its tables' rows
+    static func build(session: SessionRef, tables: [String: [[String: Any]]]) throws -> Built {
+        var builder = Builder(session: session, tables: tables)
+        return try builder.build()
     }
 }
 

@@ -108,11 +108,15 @@ extension Color {
     }
 }
 
-/// Pit Wall's folder `name` in the user's Caches, made if need be
+/// Where Pit Wall keeps what it has downloaded
 enum AppCaches {
+    /// Pit Wall's folder in the user's Caches, unless set (the tools that check the app set their own)
+    nonisolated(unsafe) static var root = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+        .appendingPathComponent("com.marcuslai.PitWall", isDirectory: true)
+
+    /// The folder `name` in it, made if need be
     static func folder(_ name: String) -> URL? {
-        guard let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else { return nil }
-        let folder = caches.appendingPathComponent("com.marcuslai.PitWall/\(name)", isDirectory: true)
+        guard let folder = root?.appendingPathComponent(name, isDirectory: true) else { return nil }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         return folder
     }

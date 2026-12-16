@@ -202,6 +202,8 @@ It sets the version, builds for Apple silicon and Intel, zips the app, tags `v0.
 
 **The race brief's data.** A workflow ([`weekend-data.yml`](.github/workflows/weekend-data.yml)) reads the FIA's event documents with [`Scripts/update-weekend.mjs`](Scripts/update-weekend.mjs) and publishes `weekend.json` on the `weekend-data` branch. [`Timer`](Timer), a scheduled task on [Trigger.dev](https://trigger.dev), starts it every 15 minutes, because GitHub's own schedule skips most of its runs. Pirelli's compound nominations are kept by hand in [`data/nominations.json`](data/nominations.json), with [`Scripts/update-nominations.mjs`](Scripts/update-nominations.mjs).
 
+**Checks.** `Scripts/test.sh` runs the logic checks, and `Scripts/shot.sh board board.png` draws the window, or any one panel, to an image. Neither opens the app. Pull requests run the checks.
+
 **Screenshots.** Launched with `-PitWallReplay '<session as JSON>'`, Pit Wall loads that replay and plays it; add `-PitWallReplayAt 40` to start 40 minutes in and `-PitWallSelect 16,44` to pick drivers.
 
 | Folder | What's in it |
@@ -217,7 +219,8 @@ It sets the version, builds for Apple silicon and Intel, zips the app, tags `v0.
 | `PitWall/Features/Board` | Map banners and the sector leaderboard |
 | `PitWall/Features/Update` | Updating from GitHub releases |
 | `PitWall/Resources/Circuits` | Track outlines and 3D geometry for 24 circuits |
-| `Scripts`, `data` | Releases, the race brief's data, the app icon |
+| `Tests`, `Renders` | Logic checks, and panels drawn to a PNG: command-line tools, not part of the app |
+| `Scripts`, `data` | Releases, tests and renders, the race brief's data, the app icon |
 | `Timer` | The Trigger.dev task that starts the race brief's data job |
 
 </details>
