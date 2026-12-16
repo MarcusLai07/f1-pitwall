@@ -80,7 +80,7 @@ function publishedIso(stamp, zone) {
 /** The documents listed for the event a page shows expanded */
 function parseDocs(page) {
   const docs = [];
-  const re = /<a href="(\/system\/files\/decision-document\/[^"]+\.pdf)"[^>]*>[\s\S]*?<div class="title">([\s\S]*?)<div class="published">[\s\S]*?date-display-single">([^<]+)<\/span>\s*([A-Z]{3,4})?/g;
+  const re = /<a href="(\/system\/files\/decision-document\/[^"]+\.pdf)"[^>]*>[\s\S]*?<div class="title">([\s\S]*?)<\/div>[\s\S]*?date-display-single">([^<]+)<\/span>\s*([A-Z]{3,4})?/g;
   for (const m of page.matchAll(re)) {
     const full = decode(m[2].replace(/<[^>]*>/g, " ")); // some titles sit in nested divs
     const num = Number(/^Doc (\d+)/i.exec(full)?.[1]) || null;
@@ -245,7 +245,7 @@ async function buildEvent(name, docs, before) {
   const stewards = [];
   for (const d of docs) {
     if (!/^(infringement|decision|offence)\b/i.test(d.title)) continue;
-    if (reuse.has(d.url)) {
+    if (reuse.get(d.url)?.label) { // no label: its PDF couldn't be read last time
       stewards.push(reuse.get(d.url));
       continue;
     }
@@ -300,27 +300,26 @@ const gridEntry = (s) => ({ car: s.car, driver: s.driver, code: s.code, team: s.
 
 // ---- Main ------------------------------------------------------------------------------
 
-/** Nothing new to say: the last published file goes out again as it was, so nothing is published */
+/** The last published file goes out again as it was, so nothing is published */
 function keepPrevious(why) {
   console.log(why);
   if (outPath !== arg("prev")) writeFileSync(outPath, JSON.stringify(prev, null, 1) + "\n");
 }
 
+/** Nothing to read: normal before a season's first documents, a fault once some were published */
+function nothingListed(why) {
+  keepPrevious(why);
+  process.exit(prev.season === wantSeason ? 1 : 0);
+}
+
 const index = await html(INDEX);
 const seasons = [...index.matchAll(/season-(\d{4})-(\d+)/g)].map((m) => ({ year: Number(m[1]), path: m[0] }));
 const season = seasons.filter((s) => s.year === wantSeason).sort((a, b) => Number(b.path.split("-").at(-1)) - Number(a.path.split("-").at(-1)))[0];
-if (!season) {
-  keepPrevious(`No ${wantSeason} season on the FIA documents page yet.`);
-  process.exit(0);
-}
+if (!season) nothingListed(`No ${wantSeason} season on the FIA documents page.`);
 const seasonUrl = `${INDEX}/season/${season.path}`;
 const seasonPage = await html(seasonUrl);
 // Newest first: the latest event is an expanded <div>, the rest are <a> links
 const eventNames = [...seasonPage.matchAll(/class="event-title[^"]*"[^>]*>\s*([^<]+?)\s*<\/(?:div|a)>/g)].map((m) => decode(m[1]));
-if (!eventNames.length) {
-  keepPrevious("No events listed yet.");
-  process.exit(0);
-}
 
 const prevEvents = new Map((prev.season === wantSeason ? prev.events ?? [] : []).map((e) => [e.name, e]));
 const events = [];
@@ -332,6 +331,7 @@ for (const [i, name] of eventNames.slice(0, 2).entries()) {
   ev.docsUrl = `${seasonUrl}/event/${encodeURIComponent(name)}`;
   events.push(ev);
 }
+if (!events.length) nothingListed("No events with documents listed.");
 
 const next = { season: wantSeason, events };
 const strip = (o) => JSON.stringify({ ...o, generatedAt: undefined });

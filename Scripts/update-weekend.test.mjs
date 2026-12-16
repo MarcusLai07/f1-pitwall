@@ -120,3 +120,33 @@ test("keeps the last published file until the FIA lists the new season", async (
   // The workflow compares the bytes to decide whether to publish
   assert.equal(await run({ season: 2027, prev }), JSON.stringify(prev, null, 1) + "\n");
 });
+
+// A red run is how the owner hears about it, so a page that can't be read must not look like "No change"
+for (const [what, page] of [
+  ["no events", "<p>New design</p>"],
+  ["an event without documents", '<div class="event-title active">Example Grand Prix</div>'],
+]) {
+  test(`${what} on the season's page: fails in mid-season, keeps the last file before the first event`, async (t) => {
+    const full = PAGES[SEASON];
+    PAGES[SEASON] = page;
+    t.after(() => (PAGES[SEASON] = full));
+
+    await assert.rejects(run({ prev: { season: 2026, events: [{ name: "Example Grand Prix" }] } }));
+
+    const lastSeason = { season: 2025, events: [{ name: "Example Grand Prix" }] };
+    assert.equal(await run({ prev: lastSeason }), JSON.stringify(lastSeason, null, 1) + "\n");
+  });
+}
+
+test("reads a stewards' document again when its PDF couldn't be read last time", async (t) => {
+  const url = "/system/files/decision-document/speeding.pdf";
+  const pdf = PAGES[url];
+  delete PAGES[url];
+  t.after(() => (PAGES[url] = pdf));
+  const prev = JSON.parse(await run());
+  PAGES[url] = pdf;
+
+  const [event] = JSON.parse(await run({ prev })).events;
+
+  assert.equal(event.stewards[0].label, "€300 fine");
+});

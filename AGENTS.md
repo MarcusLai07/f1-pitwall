@@ -82,5 +82,6 @@ is generated from `project.yml`.
 - **OpenF1** allows 30 requests a minute, so don't load replays over and over.
 - **The data job** is started by a job on the owner's cron-job.org account, not by GitHub's schedule, and
   stops when that job's GitHub token expires. Before a race weekend, check that
-  `gh run list --workflow weekend-data.yml` shows a run every 15 minutes.
+  `gh run list --workflow weekend-data.yml` shows a run every 15 minutes, all passing. The workflow
+  file says how the job is set up.
 - **The signing certificate** expires on 10 June 2027. Its replacement must be from the same team.
