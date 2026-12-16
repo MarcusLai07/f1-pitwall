@@ -80,8 +80,9 @@ is generated from `project.yml`.
 - **README images:** a change to the header, tower or telemetry makes `docs/media` and its alt text
   out of date.
 - **OpenF1** allows 30 requests a minute, so don't load replays over and over.
-- **The data job** is started by a job on the owner's cron-job.org account, not by GitHub's schedule, and
-  stops when that job's GitHub token expires. Before a race weekend, check that
-  `gh run list --workflow weekend-data.yml` shows a run every 15 minutes, all passing. The workflow
-  file says how the job is set up.
+- **The data job** is started by the task in `Timer/`, which runs on the owner's Trigger.dev account, not
+  by GitHub's schedule. A change there does nothing until the owner deploys it: in `Timer/`,
+  `npx trigger.dev@latest deploy --env prod`. It uses a GitHub token limited to this repo's Actions, kept
+  in Trigger.dev as `PITWALL_GITHUB_TOKEN`, and stops when that expires. Before a race weekend, check that
+  `gh run list --workflow weekend-data.yml` shows a run every 15 minutes, all passing.
 - **The signing certificate** expires on 10 June 2027. Its replacement must be from the same team.

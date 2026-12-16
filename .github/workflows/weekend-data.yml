@@ -3,13 +3,9 @@
 # which every copy of Pit Wall fetches. The branch holds one commit that's replaced
 # each time the data changes, so main's history stays clean.
 #
-# cron-job.org starts it every 15 minutes. GitHub's own schedule isn't used: asked for the
-# same, it ran about twice a day, and it's switched off after 60 days without repo activity.
-# To set the job up there, paste this line into the form. The token is a fine-grained one,
-# limited to this repo and to "Actions: read and write":
-#   */15 * * * * curl -X POST -H "Authorization: Bearer TOKEN" -H "Accept: application/vnd.github+json" -H "Content-Type: application/json" -d '{"ref":"main"}' https://api.github.com/repos/MarcusLai07/f1-pitwall/actions/workflows/weekend-data.yml/dispatches
-# Tick "Notify me when... execution of the cronjob fails", which is how an expired token shows.
-# After more than 25 failures in a row cron-job.org turns the job off: turn it back on there.
+# Timer/, a scheduled task on Trigger.dev, starts it every 15 minutes. GitHub's own schedule
+# isn't used: asked for the same, it ran about twice a day, and it's switched off after
+# 60 days without repo activity.
 name: Weekend data
 
 on: workflow_dispatch
