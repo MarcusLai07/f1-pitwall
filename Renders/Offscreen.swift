@@ -34,6 +34,10 @@ final class Offscreen {
 
     private let selfSized: Bool
 
+    /// For a film: how far the map's camera moves on in each picture, in seconds. Nil goes to the end.
+    var mapSeconds: Double?
+    var map: MapController? { window.contentView.flatMap { views(in: $0).compactMap { $0 as? MapMTKView }.first?.controller } }
+
     /// The picture, once it has stopped changing: rows slide in and lists fill for a moment first
     func image() throws -> CGImage {
         var last: Data?
@@ -48,7 +52,8 @@ final class Offscreen {
         throw ShotError("It was still changing after 20 s")
     }
 
-    private func capture() throws -> CGImage {
+    /// The picture as it is now
+    func capture() throws -> CGImage {
         guard let content = window.contentView, let root = content.superview, let layer = root.layer else { throw ShotError("No window to draw") }
         root.layoutSubtreeIfNeeded()
         root.displayIfNeeded()
@@ -68,7 +73,7 @@ final class Offscreen {
 
     private func picture(of view: MapMTKView) throws -> CALayer {
         let size = CGSize(width: view.bounds.width * Self.scale, height: view.bounds.height * Self.scale)
-        guard let image = view.controller?.snapshot(size, scale: Self.scale) else {
+        guard let image = view.controller?.snapshot(size, scale: Self.scale, after: mapSeconds) else {
             throw ShotError("The map didn't draw")
         }
         let layer = CALayer()

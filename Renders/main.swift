@@ -13,13 +13,17 @@ let usage = """
 usage: Scripts/shot.sh <panel> <out.png> [WIDTHxHEIGHT]
   the board:        \(Shot.ofTheRace.map(\.rawValue).joined(separator: " "))
   with live data:   \(Shot.live.map(\.rawValue).joined(separator: " "))
+  for the README:   numbered numbered-large (the board with a number on each part)
   The size is in points (the image has twice as many pixels); each panel has one of its own.
 """
 
 MainActor.assumeIsolated {
     do {
         let args = CommandLine.arguments
-        guard args.count == 3 || args.count == 4, let shot = Shot(rawValue: args[1]) else { throw ShotError(usage) }
+        let film = args.count == 6 && args[1] == "film" ? Film(rawValue: args[2]) : nil
+        guard film != nil || args.count == 3 || args.count == 4 else { throw ShotError(usage) }
+        let shot = Shot(rawValue: args[1]), numbered = ["numbered", "numbered-large"].contains(args[1])
+        guard film != nil || shot != nil || numbered else { throw ShotError(usage) }
         var size: CGSize?
         if args.count == 4 {
             let parts = args[3].split(separator: "x").compactMap { Double($0) }
@@ -35,7 +39,13 @@ MainActor.assumeIsolated {
         Circuits.baseURL = resources.appendingPathComponent("Circuits")
         AppCaches.root = AppCaches.root?.deletingLastPathComponent().appendingPathComponent("com.marcuslai.PitWall.Renders", isDirectory: true)
 
-        let image = try shot.draw(size: size)
+        if let film {
+            // Films are drawn in parts, side by side: Scripts/readme-pictures.sh
+            guard let part = Int(args[4]), let parts = Int(args[5]), 0..<parts ~= part else { throw ShotError(usage) }
+            try film.draw(to: URL(fileURLWithPath: args[3], isDirectory: true), part: part, of: parts)
+            exit(0)
+        }
+        guard let image = try numbered ? Numbered.draw(large: args[1] == "numbered-large") : shot?.draw(size: size) else { throw ShotError(usage) }
         guard let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else { throw ShotError("Couldn't make the PNG") }
         try png.write(to: URL(fileURLWithPath: args[2]))
         print("\(args[2]): \(image.width) × \(image.height)")

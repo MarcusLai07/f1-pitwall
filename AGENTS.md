@@ -9,8 +9,8 @@ The skills linked into `.agents/skills/` and `.claude/skills/` are Graphitree's 
 ## Workflow in this repo
 
 Pit Wall is a public, MIT-licensed Mac app in SwiftUI and Metal. Its owner is the only person
-running it today. The README says what it does and how the folders are laid out. The Xcode project
-is generated from `project.yml`.
+running it today. The README says what it does, and `docs/DEVELOPING.md` how the folders are laid
+out. The Xcode project is generated from `project.yml`.
 
 **Commands**
 
@@ -89,8 +89,8 @@ is generated from `project.yml`.
   `store.state`. The README has the CPU budget.
 - **A build registers itself** with macOS as another Pit Wall. When you're done with one, run
   `/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u <path to PitWall.app>`.
-- **README images:** a change to the header, tower or telemetry makes `docs/media` and its alt text
-  out of date.
+- **README images:** a change to the header, tower, map, telemetry or race control makes `docs/media` and
+  its alt text out of date. `Scripts/readme-pictures.sh` draws the two films and the numbered board again.
 - **OpenF1** allows 30 requests a minute, so don't load replays over and over.
 - **The data job** is started by the task in `Timer/`, which runs on the owner's Trigger.dev account, not
   by GitHub's schedule. A change there does nothing until the owner deploys it: in `Timer/`, `npm ci`, then

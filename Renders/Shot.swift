@@ -49,19 +49,13 @@ enum Shot: String {
             if !without.isEmpty { say("Drawn without the brief's \(without.joined(separator: ", ")): offline, or the race is too old") }
         }
         if self == .board || self == .radio {
-            // The clips' lengths come from F1 every time; offline, the list is drawn without them
-            let listed = store.radio.clips.prefix(self == .board ? 5 : 7)
-            do {
-                try wait(10, for: "the clips' lengths") { listed.allSatisfy { store.radio.lengths[$0.url] != nil } }
-            } catch {
-                say("Drawn without some of the radio clips' lengths: offline, or F1 didn't send them")
-            }
+            waitForClips(store, first: self == .board ? 5 : 7)
         }
         return try offscreen.image()
     }
 
     @MainActor
-    private func view(_ store: PitwallStore) throws -> AnyView {
+    func view(_ store: PitwallStore) throws -> AnyView {
         switch self {
         case .board: return AnyView(ContentView(store: store))
         case .map: return AnyView(Panel { TrackMapView(store: store) })
@@ -124,7 +118,7 @@ private func season(_ year: Int) throws -> Bool {
 
 /// The race on the board
 @MainActor
-private enum Race {
+enum Race {
     private static let session = SessionRef(
         key: 11436, year: 2026, name: "Race", type: "Race", meetingKey: 1302, meetingName: "Abu Dhabi Grand Prix",
         location: "Yas Marina", countryName: "United Arab Emirates", countryCode: "UAE", circuitShortName: "Yas Marina Circuit",
@@ -133,7 +127,7 @@ private enum Race {
 
     /// Seconds into the replay. Telemetry loads in windows of 2.5 minutes from the playhead's on,
     /// so this is far enough into one (from 40:00) for the whole trace.
-    private static let moment = 40 * 60 + 40.0
+    static let moment = 40 * 60 + 40.0
 
     /// Loads it and pauses at `moment`, once the cars and their telemetry are there
     static func open(in store: PitwallStore) throws {
@@ -148,6 +142,17 @@ private enum Race {
                 store.buffers.carHistory($0, from: now - TelemetryPanel.traceMs, to: now).first.map { $0.t < now - TelemetryPanel.traceMs + 2000 } ?? false
             }
         }
+    }
+}
+
+/// The clips' lengths come from F1 every time; offline, the list is drawn without them
+@MainActor
+func waitForClips(_ store: PitwallStore, first count: Int) {
+    let listed = store.radio.clips.prefix(count)
+    do {
+        try wait(10, for: "the clips' lengths") { listed.allSatisfy { store.radio.lengths[$0.url] != nil } }
+    } catch {
+        say("Drawn without some of the radio clips' lengths: offline, or F1 didn't send them")
     }
 }
 
