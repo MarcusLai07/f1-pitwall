@@ -203,12 +203,21 @@ final class MapController: NSObject, MTKViewDelegate {
 
     /// The map as it stands, at `size` in pixels, for a window that's never on screen: nothing
     /// draws there, or moves the camera to where it's going (Scripts/shot.sh)
-    func snapshot(_ size: CGSize, scale: CGFloat) -> CGImage? {
+    ///
+    /// `after`: for a film, the seconds since the last one, so the camera moves as it does on screen.
+    /// Without it the camera goes straight to where it's headed.
+    func snapshot(_ size: CGSize, scale: CGFloat, after seconds: Double? = nil) -> CGImage? {
         guard let renderer, let shape else { return nil }
         storeChanged()
-        camera.setAspect(shape.scene.frameSamples, aspect: Double(size.width / size.height))
-        for _ in 0..<300 where !camera.step(0.1) { break }
+        let aspect = Double(size.width / size.height)
+        if seconds == nil || abs(camera.aspect - aspect) > 1e-3 { camera.setAspect(shape.scene.frameSamples, aspect: aspect) }
         _ = buildCars(learning: false)
+        if overlay.follow, let target = followTarget() { camera.track(target) }
+        if let seconds {
+            _ = camera.step(seconds)
+        } else {
+            for _ in 0..<300 where !camera.step(0.1) { break }
+        }
         return renderer.snapshot(width: Int(size.width), height: Int(size.height), frame: frame(size, scale: scale), background: .zero)
     }
 

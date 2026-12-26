@@ -15,15 +15,17 @@ Follow a session as it happens, or replay any session of the season. No account 
 [![MIT license](https://img.shields.io/badge/license-MIT-4c4c4c?style=flat-square)](LICENSE)
 [![Sponsor](https://img.shields.io/badge/%E2%9D%A4_Sponsor-db61a2?style=flat-square&logo=github&logoColor=white)](https://github.com/sponsors/MarcusLai07)
 
-[Features](#features) · [Install](#install) · [With or without F1 TV](#with-or-without-f1-tv) · [Performance](#light-on-your-mac) · [Build from source](#build-from-source)
+[What you're looking at](#what-youre-looking-at) · [Features](#features) · [Install](#install) · [With or without F1 TV](#with-or-without-f1-tv) · [Performance](#light-on-your-mac) · [Build from source](#build-from-source)
 
-<br>
-
-<img src="docs/media/window.png" width="900" alt="Pit Wall replaying the 2026 Abu Dhabi Grand Prix: the timing tower with every sector time, the 3D track map with every car, telemetry for Hamilton and Leclerc with the gap between them, race control, the sector leaderboard and team radio">
+<p>
+<picture>
+<source media="(prefers-reduced-motion: reduce)" srcset="docs/media/tour-still.webp">
+<img src="docs/media/tour.webp" width="100%" alt="Pit Wall replaying the 2026 Abu Dhabi Grand Prix. The picture starts on the whole board, then moves in on the timing tower, the track map tilting into 3D, the telemetry of Hamilton and Leclerc, and race control, and back out">
+</picture>
+<br><sub>Seventeen seconds of the 2026 Abu Dhabi Grand Prix, replayed in Pit Wall.</sub>
+</p>
 
 </div>
-
-<br>
 
 Pit Wall gives you a race engineer's view of a Formula 1 session. Timing, car positions, telemetry, race control and team radio share one board and one clock, so when a gap starts to close you can find the two cars on the track, compare what their drivers are doing, and check whether the stewards are looking at it.
 
@@ -31,27 +33,53 @@ It covers the rest of the weekend too. A race brief sets out the forecast, the t
 
 Everything is native: SwiftUI for the board, Metal for the track map. Replaying a race with every panel open takes [about 10% of one CPU core](#light-on-your-mac) on an Apple M5.
 
+## What you're looking at
+
+<p>
+<picture>
+<source media="(max-width: 600px)" srcset="docs/media/numbered-phone.webp">
+<img src="docs/media/numbered.webp" width="100%" alt="The board with a number on each part: 1 the timing tower on the left, 2 the track map at the top right, 3 telemetry below it, 4 the sector leaderboard and 5 team radio beside that, 6 race control under the tower, 7 the session header along the top and 8 the replay bar along the bottom">
+</picture>
+</p>
+
+1. **Timing tower.** Positions, intervals and gaps, last and best laps, all three sectors with their mini-sectors, tyre and tyre age, pit stops and places gained. In qualifying it marks the drivers in the drop zone and dims the ones knocked out.
+2. **Track map.** Every car, on the circuit to scale. [See it in 3D](#the-track-in-3d).
+3. **Telemetry.** What the drivers you click are doing with the car right now: speed, gear, throttle, brake and RPM, with the gap between them.
+4. **Sector leaderboard.** Every driver's best time in each sector, ranked, with the session's best in purple.
+5. **Team radio.** Every clip as it's released, ready to play. Switch on transcripts to read them as well, made by speech recognition on your Mac.
+6. **Race control.** Every message from the people running the race. The tabs under it open [investigations, track limits, lap times and the race trace](#strategy-and-stewards).
+7. **Session header.** Time remaining, lap count, track status, the circuit's time beside yours, and the weather at the track.
+8. **Replay bar.** Play, pause, or drag to any moment, and the whole board moves with you. **Go live** takes you back.
+
+**The colours:** purple is the fastest of the session, green is a driver's own best, and a yellow sector is neither. Each driver has their team's colour, here and on the map.
+
+## The track, in 3D
+
+<p>
+<picture>
+<source media="(prefers-reduced-motion: reduce)" srcset="docs/media/map-still.webp">
+<img src="docs/media/map.webp" width="100%" alt="The track map at Yas Marina: it tilts from the top view into 3D and turns, follows Hamilton through the first corners, then comes back to the whole circuit. The track is edged in sector colours, the cars are numbered dots in their teams' colours, and green rings mark cars within a second of the car ahead">
+</picture>
+</p>
+
+The circuit to scale, with its real climbs and drops, edged in sector colours and marked with its corners and overtake zones. Every car is a numbered dot in its team's colour. Move, rotate and zoom freely, or follow one driver. In races, a green ring marks a car within a second of the one ahead while overtaking is enabled. Banners drop in for a new fastest lap or a new leader.
+
 ## Features
 
-### The board
+### Up close
 
 <table>
 <tr>
 <td width="50%" valign="top">
-<img src="docs/media/map.png" alt="The 3D track map at Yas Marina: the track edged in sector colours, numbered team-coloured cars, two picked drivers named, and green rings on cars within a second of the car ahead">
-<br><b>3D track map.</b> The circuit to scale, with its real climbs and drops, edged in sector colours and marked with its corners and overtake zones. Every car is a numbered dot in its team's colour. Move, rotate and zoom freely, or follow one driver. In races, a green ring marks a car within a second of the one ahead while overtaking is enabled. Banners drop in for a new fastest lap or a new leader.
-</td>
-<td width="50%" valign="top">
 <img src="docs/media/telemetry.png" alt="Telemetry cards for Hamilton in P7 and Leclerc in P8: speed, gear, throttle, brake, RPM lights and a trace of the last few seconds, and between them the gap of 13.840 seconds, with Leclerc 0.669 faster on the last lap and closing">
 <br><b>Telemetry for up to three cars.</b> Click drivers in the tower to compare their speed, gear, RPM, throttle and brake, with a trace of the last few seconds. The cards stay in race order, and between each two you see the gap now and the difference between their last laps. With nobody picked, the panel follows the leader. Live telemetry needs an <a href="#with-or-without-f1-tv">F1 TV sign-in</a>; replays don't.
 </td>
+<td width="50%" valign="top">
+<img src="docs/media/tyres.png" alt="Hamilton's tyre history: a soft set for laps 1 to 16, a pit stop, then a medium set">
+<br><b>Tyre history.</b> Click a driver's tyre for every set they've run: new or used, the laps on it and its best lap. Between the sets is each pit stop, with its time in the pit lane and, where there's car data to work it out from, an estimate of how long the car stood still.
+</td>
 </tr>
 </table>
-
-- **Timing tower.** Positions, intervals and gaps, last and best laps, all three sectors with their mini-sectors, tyre and tyre age, pit stops and places gained. In qualifying it marks the drivers in the drop zone and dims the ones knocked out.
-- **Sector leaderboard.** Every driver's best time in each sector, ranked, with the session's best in purple.
-- **Team radio.** Every clip as it's released, ready to play. Switch on transcripts to read them as well, made by speech recognition on your Mac.
-- **Session header.** Time remaining, lap count, track status, the circuit's time beside yours, and the weather at the track.
 
 ### Strategy and stewards
 
@@ -62,19 +90,15 @@ Everything is native: SwiftUI for the board, Metal for the track map. Replaying 
 <br><b>Race brief.</b> The race-day forecast, what's at stake in both championships, Pirelli's compounds and any stint limit, how many stops the race usually takes, the tyre sets each driver has left, and a guide to the circuit. The weekend's rules, grid drops and stewards' decisions come from the FIA's own documents, with links to them. In a replay, the documents, standings and tyre sets are as they stood at that moment.
 </td>
 <td width="50%" valign="top">
-<img src="docs/media/tyres.png" alt="Hamilton's tyre history: a soft set for laps 1 to 16, a pit stop, then a medium set">
-<br><b>Tyre history.</b> Click a driver's tyre for every set they've run: new or used, the laps on it and its best lap. Between the sets is each pit stop, with its time in the pit lane and, where there's car data to work it out from, an estimate of how long the car stood still.
+These share a drawer under the timing tower:
+<br><br><b>Race control.</b> Every message, newest first, with blue flags hidden until you ask for them. New ones pop up above the drawer.
+<br><br><b>Investigations.</b> Each incident in one place: the cars, the reason, its latest status and any penalty.
+<br><br><b>Track limits.</b> Every driver's deleted laps, black and white flags and penalties, and the corners where they went wide.
+<br><br><b>Lap times.</b> Every lap of every driver in one table, with personal and overall bests, pit laps and the tyre each lap was set on.
+<br><br><b>Race trace.</b> Each car's gap to the leader, lap by lap. In practice and qualifying it charts lap times instead.
 </td>
 </tr>
 </table>
-
-These share a drawer under the timing tower:
-
-- **Race control.** Every message, newest first, with blue flags hidden until you ask for them. New ones pop up above the drawer.
-- **Investigations.** Each incident in one place: the cars, the reason, its latest status and any penalty.
-- **Track limits.** Every driver's deleted laps, black and white flags and penalties, and the corners where they went wide.
-- **Lap times.** Every lap of every driver in one table, with personal and overall bests, pit laps and the tyre each lap was set on.
-- **Race trace.** Each car's gap to the leader, lap by lap. In practice and qualifying it charts lap times instead.
 
 A replay has every lap and pit stop from the start. Live, they're recorded from when Pit Wall starts watching.
 
@@ -187,43 +211,7 @@ xcodegen generate && open PitWall.xcodeproj
 
 Then run the **PitWall** scheme. The project is generated from [`project.yml`](project.yml), so add files on disk and run `xcodegen generate` again rather than editing the Xcode project. To build your own copy, change `DEVELOPMENT_TEAM` in `project.yml` to your team, or sign it to run locally.
 
-<details>
-<summary><b>Releases, the brief's data, and how it's laid out</b></summary>
-
-<br>
-
-**Releases.** To publish one, which copies of Pit Wall then offer as an update, run this from a clean `main` (it needs the [GitHub CLI](https://cli.github.com)):
-
-```bash
-Scripts/release.sh 0.2.0
-```
-
-It sets the version, builds for Apple silicon and Intel, zips the app, tags `v0.2.0`, pushes and creates the GitHub release. The notes list the commits since the last release, or pass a Markdown file as the second argument.
-
-**The race brief's data.** A workflow ([`weekend-data.yml`](.github/workflows/weekend-data.yml)) reads the FIA's event documents with [`Scripts/update-weekend.mjs`](Scripts/update-weekend.mjs) and publishes `weekend.json` on the `weekend-data` branch. [`Timer`](Timer), a scheduled task on [Trigger.dev](https://trigger.dev), starts it every 15 minutes, because GitHub's own schedule skips most of its runs. Pirelli's compound nominations are kept by hand in [`data/nominations.json`](data/nominations.json), with [`Scripts/update-nominations.mjs`](Scripts/update-nominations.mjs).
-
-**Checks.** `Scripts/test.sh` runs the logic checks, and `Scripts/shot.sh board board.png` draws the window, or any one panel, to an image. Neither opens the app. Pull requests run the checks.
-
-**Screenshots.** Launched with `-PitWallReplay '<session as JSON>'`, Pit Wall loads that replay and plays it; add `-PitWallReplayAt 40` to start 40 minutes in and `-PitWallSelect 16,44` to pick drivers.
-
-| Folder | What's in it |
-|---|---|
-| `PitWall/Core` | The store, F1's JSON topics and how their patches merge, the car sample buffers, cars placed from the timing |
-| `PitWall/Data` | F1 TV sign-in, the season catalog, the live feed (SignalR over server-sent events), archive replay and OpenF1 replay |
-| `PitWall/Map` | The Metal track map: circuits, the coordinate fit, cars, labels and camera |
-| `PitWall/UI` | The window: header, timing tower, telemetry, race control, replay bar and session picker |
-| `PitWall/Features/History` | Laps, pit stops and stewards' cases through a session, the drawer, and the tyre popover |
-| `PitWall/Features/Brief` | The race brief |
-| `PitWall/Features/Season` | Championship, calendar and the next-session countdown |
-| `PitWall/Features/Radio` | Team radio playback and transcripts |
-| `PitWall/Features/Board` | Map banners and the sector leaderboard |
-| `PitWall/Features/Update` | Updating from GitHub releases |
-| `PitWall/Resources/Circuits` | Track outlines and 3D geometry for 24 circuits |
-| `Tests`, `Renders` | Logic checks, and panels drawn to a PNG: command-line tools, not part of the app |
-| `Scripts`, `data` | Releases, tests and renders, the race brief's data, the app icon |
-| `Timer` | The Trigger.dev task that starts the race brief's data job |
-
-</details>
+How releases, the brief's data and the checks work, and how the code is laid out: [docs/DEVELOPING.md](docs/DEVELOPING.md).
 
 ## Not affiliated
 
